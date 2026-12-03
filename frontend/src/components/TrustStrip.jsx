@@ -38,7 +38,7 @@ const categories = [
     name: 'Concerts & Pro-Nights',
     desc: 'Headline artists & outdoor stages',
     icon: Sparkles,
-    tag: 'Fast QR check-in'
+    tag: 'Instant Digital Pass'
   },
   {
     name: 'College Communities',

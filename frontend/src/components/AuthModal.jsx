@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { X, Check, ArrowRight, ShieldCheck, Mail, Lock, Building2, User } from 'lucide-react';
 
 export default function AuthModal({ isOpen, onClose, initialMode = 'login', initialSlug = '' }) {
+  const navigate = useNavigate();
   const [mode, setMode] = useState(initialMode);
   const [submitted, setSubmitted] = useState(false);
   const [formData, setFormData] = useState({
@@ -39,6 +41,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login', init
   const handleReset = () => {
     setSubmitted(false);
     onClose();
+    navigate('/app/dashboard');
   };
 
   return (

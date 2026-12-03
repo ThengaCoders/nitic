@@ -1,0 +1,237 @@
+import React, { useState } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import { 
+  Building2, 
+  ShieldCheck, 
+  Check, 
+  AlertTriangle, 
+  Save 
+} from 'lucide-react';
+import { mockDb } from '../../../data/mockData';
+import Button from '../../../components/ui/Button';
+import ConfirmDialog from '../../../components/ui/ConfirmDialog';
+
+export default function StandaloneSettingsPage() {
+  const { eventId } = useParams();
+  const navigate = useNavigate();
+  const event = mockDb.getStandaloneEventById(eventId);
+
+  const [formData, setFormData] = useState({
+    name: event?.name || '',
+    category: event?.category || '',
+    venue: event?.venue || '',
+    date: event?.date || '',
+    description: event?.description || '',
+    status: event?.status || 'Published',
+  });
+
+  const [bankData, setBankData] = useState({
+    accountHolder: event?.bankDetails?.accountHolder || '',
+    bankName: event?.bankDetails?.bankName || '',
+    accountNumber: event?.bankDetails?.accountNumber || '',
+    ifsc: event?.bankDetails?.ifsc || '',
+    upiId: event?.bankDetails?.upiId || '',
+  });
+
+  const [savedSuccess, setSavedSuccess] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+
+  const handleSave = (e) => {
+    e.preventDefault();
+    mockDb.updateStandaloneEvent(eventId, {
+      ...formData,
+      bankDetails: bankData,
+    });
+    setSavedSuccess(true);
+    setTimeout(() => setSavedSuccess(false), 3000);
+  };
+
+  const handleDelete = () => {
+    mockDb.deleteStandaloneEvent(eventId);
+    navigate('/app/standalone-events');
+  };
+
+  return (
+    <div className="space-y-8 max-w-4xl text-left">
+      <div>
+        <h2 className="text-xl sm:text-2xl font-bold text-[#111827] tracking-tight">
+          Settings & Bank Details
+        </h2>
+        <p className="text-sm text-[#64748B] mt-1">
+          Configure event details and independent payout banking for {event?.name || 'Standalone Event'}.
+        </p>
+      </div>
+
+      {savedSuccess && (
+        <div className="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs font-semibold flex items-center gap-2">
+          <Check className="w-4 h-4 text-emerald-600" />
+          Settings and Bank Account details saved successfully.
+        </div>
+      )}
+
+      <form onSubmit={handleSave} className="space-y-8">
+        {/* General Details */}
+        <div className="bg-white border border-[#E5EAF1] rounded-2xl p-5 sm:p-6 space-y-4">
+          <div className="border-b border-[#E5EAF1] pb-3 mb-4">
+            <h3 className="font-bold text-base text-[#111827]">Event Information</h3>
+            <p className="text-xs text-[#64748B]">General metadata and venue.</p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-[#111827] mb-1">Event Name</label>
+              <input
+                type="text"
+                required
+                value={formData.name}
+                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#E5EAF1] rounded-xl focus:ring-2 focus:ring-[#2563EB] focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[#111827] mb-1">Category</label>
+              <input
+                type="text"
+                value={formData.category}
+                onChange={(e) => setFormData({ ...formData, category: e.target.value })}
+                className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#E5EAF1] rounded-xl focus:ring-2 focus:ring-[#2563EB] focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-[#111827] mb-1">Event Date</label>
+              <input
+                type="date"
+                value={formData.date}
+                onChange={(e) => setFormData({ ...formData, date: e.target.value })}
+                className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#E5EAF1] rounded-xl focus:ring-2 focus:ring-[#2563EB] focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[#111827] mb-1">Venue</label>
+              <input
+                type="text"
+                value={formData.venue}
+                onChange={(e) => setFormData({ ...formData, venue: e.target.value })}
+                className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#E5EAF1] rounded-xl focus:ring-2 focus:ring-[#2563EB] focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-[#111827] mb-1">Description</label>
+            <textarea
+              rows={3}
+              value={formData.description}
+              onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+              className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#E5EAF1] rounded-xl focus:ring-2 focus:ring-[#2563EB] focus:outline-none"
+            />
+          </div>
+        </div>
+
+        {/* Dedicated Bank Configuration */}
+        <div className="bg-white border border-[#E5EAF1] rounded-2xl p-5 sm:p-6 space-y-4">
+          <div className="border-b border-[#E5EAF1] pb-3 mb-4">
+            <div className="flex items-center gap-2">
+              <Building2 className="w-5 h-5 text-[#2563EB]" />
+              <h3 className="font-bold text-base text-[#111827]">Independent Bank Account</h3>
+            </div>
+            <p className="text-xs text-[#64748B] mt-0.5">
+              Standalone events possess their own dedicated bank account for direct attendee ticket payouts.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-[#111827] mb-1">Account Holder Name *</label>
+              <input
+                type="text"
+                required
+                value={bankData.accountHolder}
+                onChange={(e) => setBankData({ ...bankData, accountHolder: e.target.value })}
+                className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#E5EAF1] rounded-xl focus:ring-2 focus:ring-[#2563EB] focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[#111827] mb-1">Bank Name *</label>
+              <input
+                type="text"
+                required
+                value={bankData.bankName}
+                onChange={(e) => setBankData({ ...bankData, bankName: e.target.value })}
+                className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#E5EAF1] rounded-xl focus:ring-2 focus:ring-[#2563EB] focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-[#111827] mb-1">Account Number *</label>
+              <input
+                type="text"
+                required
+                value={bankData.accountNumber}
+                onChange={(e) => setBankData({ ...bankData, accountNumber: e.target.value })}
+                className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#E5EAF1] rounded-xl focus:ring-2 focus:ring-[#2563EB] focus:outline-none font-mono"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[#111827] mb-1">IFSC Code *</label>
+              <input
+                type="text"
+                required
+                value={bankData.ifsc}
+                onChange={(e) => setBankData({ ...bankData, ifsc: e.target.value.toUpperCase() })}
+                className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#E5EAF1] rounded-xl focus:ring-2 focus:ring-[#2563EB] focus:outline-none font-mono uppercase"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-[#111827] mb-1">UPI ID / VPA (Optional)</label>
+            <input
+              type="text"
+              value={bankData.upiId}
+              onChange={(e) => setBankData({ ...bankData, upiId: e.target.value })}
+              className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#E5EAF1] rounded-xl focus:ring-2 focus:ring-[#2563EB] focus:outline-none font-mono"
+            />
+          </div>
+        </div>
+
+        <div className="flex justify-end">
+          <Button type="submit" variant="primary" icon={<Save className="w-4 h-4" />}>
+            Save Settings
+          </Button>
+        </div>
+      </form>
+
+      {/* Danger Zone */}
+      <div className="bg-rose-50/40 border border-rose-200 rounded-2xl p-5 sm:p-6 space-y-3">
+        <div className="flex items-center gap-2 text-rose-700 font-bold text-sm">
+          <AlertTriangle className="w-4 h-4" />
+          <span>Danger Zone</span>
+        </div>
+        <p className="text-xs text-[#64748B]">
+          Permanently delete this standalone event and all its tickets and orders.
+        </p>
+        <div>
+          <Button variant="danger" onClick={() => setDeleteDialogOpen(true)}>
+            Delete Standalone Event
+          </Button>
+        </div>
+      </div>
+
+      <ConfirmDialog
+        isOpen={deleteDialogOpen}
+        onClose={() => setDeleteDialogOpen(false)}
+        onConfirm={handleDelete}
+        title={`Delete ${event?.name}?`}
+        message="Are you sure you want to delete this standalone event? All ticket categories and transaction logs will be permanently deleted."
+        confirmLabel="Yes, Delete Event"
+        danger
+      />
+    </div>
+  );
+}
