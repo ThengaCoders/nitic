@@ -166,7 +166,9 @@ async function createRegistration(eventId, data) {
           });
 
       // 7. Save the form answers (replacing any left over from a revived registration).
-      await tx.registrationFieldValue.deleteMany({ where: { registrationId: registration.id } });
+      if (existing) {
+        await tx.registrationFieldValue.deleteMany({ where: { registrationId: registration.id } });
+      }
       if (fieldValues.length > 0) {
         await tx.registrationFieldValue.createMany({
           data: fieldValues.map((f) => ({
