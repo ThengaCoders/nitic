@@ -1,25 +1,28 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { X, Check, ArrowRight, ShieldCheck, Mail, Lock, Building2, User } from 'lucide-react';
+import { X, Check, ArrowRight, ShieldCheck, Mail, Lock, Building2, User, Phone } from 'lucide-react';
 
-export default function AuthModal({ isOpen, onClose, initialMode = 'login', initialSlug = '' }) {
+export default function AuthModal({ isOpen, onClose, initialMode = 'login' }) {
   const navigate = useNavigate();
   const [mode, setMode] = useState(initialMode);
   const [submitted, setSubmitted] = useState(false);
+  const [prevInitialMode, setPrevInitialMode] = useState(initialMode);
+  const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
   const [formData, setFormData] = useState({
     name: '',
     email: '',
-    college: '',
-    festName: initialSlug || '',
-    role: 'Fest Lead / Convenor'
+    phone: '',
+    college: ''
   });
 
-  React.useEffect(() => {
-    setMode(initialMode);
-    if (initialSlug) {
-      setFormData(prev => ({ ...prev, festName: initialSlug }));
+  if (initialMode !== prevInitialMode || isOpen !== prevIsOpen) {
+    setPrevInitialMode(initialMode);
+    setPrevIsOpen(isOpen);
+    if (isOpen) {
+      setMode(initialMode);
+      setSubmitted(false);
     }
-  }, [initialMode, initialSlug]);
+  }
 
   React.useEffect(() => {
     const handleKeyDown = (e) => {
@@ -73,12 +76,12 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login', init
               <Check className="w-8 h-8 stroke-[3]" />
             </div>
             <h3 className="text-2xl font-bold text-[#111827]">
-              {mode === 'login' ? 'Welcome Back!' : 'Workspace Reserved!'}
+              {mode === 'login' ? 'Welcome Back!' : 'Workspace Ready!'}
             </h3>
             <p className="text-sm text-[#64748B] max-w-sm mx-auto">
               {mode === 'login'
                 ? 'Sign in session ready. You are entering the NITIC organizer control panel.'
-                : `We reserved the slug nitic.io/fest/${formData.festName || 'your-fest'} for ${formData.college || 'your institution'}.`}
+                : `Your NITIC organizer workspace for ${formData.college || 'your institution'} is ready.`}
             </p>
             <div className="p-3 bg-blue-50 rounded-xl text-xs font-mono text-[#2563EB] border border-blue-200">
               Ready to create tickets & manage attendees.
@@ -151,31 +154,36 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login', init
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-semibold text-[#111827] mb-1">
-                        College / Institution
-                      </label>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#111827] mb-1">
+                      College / Institution
+                    </label>
+                    <div className="relative">
+                      <Building2 className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
                       <input
                         type="text"
                         required
-                        placeholder="e.g. Nit Calicut"
+                        placeholder="e.g. NIT Calicut"
                         value={formData.college}
                         onChange={(e) => setFormData({ ...formData, college: e.target.value })}
-                        className="w-full px-3 py-2.5 bg-[#F8FAFC] border border-[#E5EAF1] rounded-xl text-sm focus:outline-none focus:border-[#2563EB] focus:bg-white"
+                        className="w-full pl-9 pr-3 py-2.5 bg-[#F8FAFC] border border-[#E5EAF1] rounded-xl text-sm focus:outline-none focus:border-[#2563EB] focus:bg-white"
                       />
                     </div>
-                    <div>
-                      <label className="block text-xs font-semibold text-[#111827] mb-1">
-                        Fest / Event Name
-                      </label>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-[#111827] mb-1">
+                      Phone Number
+                    </label>
+                    <div className="relative">
+                      <Phone className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
                       <input
-                        type="text"
+                        type="tel"
                         required
-                        placeholder="e.g. Ragam 27"
-                        value={formData.festName}
-                        onChange={(e) => setFormData({ ...formData, festName: e.target.value })}
-                        className="w-full px-3 py-2.5 bg-[#F8FAFC] border border-[#E5EAF1] rounded-xl text-sm focus:outline-none focus:border-[#2563EB] focus:bg-white"
+                        placeholder="+91 98450 12345"
+                        value={formData.phone}
+                        onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                        className="w-full pl-9 pr-3 py-2.5 bg-[#F8FAFC] border border-[#E5EAF1] rounded-xl text-sm focus:outline-none focus:border-[#2563EB] focus:bg-white"
                       />
                     </div>
                   </div>
@@ -213,25 +221,6 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login', init
                   />
                 </div>
               </div>
-
-              {mode === 'register' && (
-                <div>
-                  <label className="block text-xs font-semibold text-[#111827] mb-1">
-                    Your Organizing Role
-                  </label>
-                  <select
-                    value={formData.role}
-                    onChange={(e) => setFormData({ ...formData, role: e.target.value })}
-                    className="w-full px-3 py-2.5 bg-[#F8FAFC] border border-[#E5EAF1] rounded-xl text-sm focus:outline-none focus:border-[#2563EB] focus:bg-white"
-                  >
-                    <option>Fest Lead / General Secretary</option>
-                    <option>Ticketing & Finance Coordinator</option>
-                    <option>Technical Team Lead</option>
-                    <option>Gate & Security In-Charge</option>
-                    <option>Club President / Representative</option>
-                  </select>
-                </div>
-              )}
 
               <button
                 type="submit"

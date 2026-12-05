@@ -43,7 +43,6 @@ export default function FestsPage() {
     startDate: '',
     endDate: '',
     venue: '',
-    slug: '',
     description: ''
   });
 
@@ -81,7 +80,6 @@ export default function FestsPage() {
       startDate: '',
       endDate: '',
       venue: '',
-      slug: '',
       description: ''
     });
     navigate(`/app/fests/${created.id}/overview`);
@@ -343,22 +341,6 @@ export default function FestsPage() {
               onChange={(e) => setNewFestData({ ...newFestData, venue: e.target.value })}
               className="w-full px-3.5 py-2.5 text-sm bg-[#F8FAFC] border border-[#E5EAF1] rounded-xl focus:outline-none focus:border-[#2563EB] focus:bg-white"
             />
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-[#111827] mb-1">Public URL Slug</label>
-            <div className="flex items-center">
-              <span className="px-3.5 py-2.5 bg-slate-50 border border-r-0 border-[#E5EAF1] rounded-l-xl text-xs text-[#64748B] font-mono">
-                nitic.in/fests/
-              </span>
-              <input
-                type="text"
-                placeholder="ragam-27"
-                value={newFestData.slug}
-                onChange={(e) => setNewFestData({ ...newFestData, slug: e.target.value })}
-                className="w-full px-3.5 py-2.5 text-sm bg-[#F8FAFC] border border-[#E5EAF1] rounded-r-xl focus:outline-none focus:border-[#2563EB] focus:bg-white font-mono"
-              />
-            </div>
           </div>
 
           <div>

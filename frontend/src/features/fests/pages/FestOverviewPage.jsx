@@ -51,7 +51,7 @@ export default function FestOverviewPage() {
   const totalOrdersCount = fest.metrics?.totalOrders || orders.length;
   const totalAttendeesCount = fest.metrics?.totalAttendees || attendees.length;
 
-  const publicUrl = `nitic.in/fests/${fest.slug || fest.id}`;
+  const publicUrl = `nitic.in/fests/${fest.id}`;
 
   const handleCopyLink = () => {
     navigator.clipboard?.writeText(`https://${publicUrl}`);

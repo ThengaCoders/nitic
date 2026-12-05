@@ -26,7 +26,6 @@ export default function FestSettingsPage() {
     venue: fest?.venue || '',
     startDate: fest?.startDate || '',
     endDate: fest?.endDate || '',
-    slug: fest?.slug || '',
     description: fest?.description || '',
     status: fest?.status || 'Published',
   });
@@ -65,7 +64,7 @@ export default function FestSettingsPage() {
           Fest Settings & Bank Configuration
         </h2>
         <p className="text-sm text-[#64748B] mt-1">
-          Manage general metadata, public booking URLs, and payout bank accounts for {fest?.name || 'Fest'}.
+          Manage general metadata and payout bank accounts for {fest?.name || 'Fest'}.
         </p>
       </div>
 
@@ -144,21 +143,6 @@ export default function FestSettingsPage() {
                 value={formData.endDate}
                 onChange={(e) => setFormData({ ...formData, endDate: e.target.value })}
                 className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#E5EAF1] rounded-xl focus:ring-2 focus:ring-[#2563EB] focus:outline-none"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-[#111827] mb-1">Public URL Slug</label>
-            <div className="flex items-center">
-              <span className="px-3.5 py-2.5 bg-slate-50 border border-r-0 border-[#E5EAF1] rounded-l-xl text-xs text-[#64748B] font-mono">
-                nitic.in/fests/
-              </span>
-              <input
-                type="text"
-                value={formData.slug}
-                onChange={(e) => setFormData({ ...formData, slug: e.target.value })}
-                className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#E5EAF1] rounded-r-xl focus:ring-2 focus:ring-[#2563EB] focus:outline-none font-mono"
               />
             </div>
           </div>

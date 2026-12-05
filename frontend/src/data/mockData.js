@@ -787,7 +787,7 @@ export const mockDb = {
   getFestById: (id) => {
     if (!id) return festsState[0];
     return (
-      festsState.find((f) => f.id === id || f.slug === id || (id === 'fest-1' && f.id === 'fest-ragam-27') || (id === 'fest-2' && f.id === 'fest-tathva-26')) ||
+      festsState.find((f) => f.id === id || (id === 'fest-1' && f.id === 'fest-ragam-27') || (id === 'fest-2' && f.id === 'fest-tathva-26')) ||
       festsState[0]
     );
   },
