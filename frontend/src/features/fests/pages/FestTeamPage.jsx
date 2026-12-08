@@ -208,7 +208,6 @@ export default function FestTeamPage() {
               className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#E5EAF1] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
             >
               <option value="Editor">Fest Editor (Manage Events only)</option>
-              <option value="Admin">Fest Admin (Co-organizer)</option>
             </select>
             <p className="text-[11px] text-[#64748B] mt-1.5">
               Editors can only access and update the events list for this specific fest.
