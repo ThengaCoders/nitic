@@ -8,6 +8,8 @@ import {
   Save 
 } from 'lucide-react';
 import { mockDb } from '../../../data/mockData';
+import { EVENT_CATEGORY_OPTIONS, EVENT_STATUS } from '../../../utils/constants';
+import { normalizeEventCategory, normalizeEventStatus, toDateTimeLocalValue } from '../../../utils/statusUtils';
 import Button from '../../../components/ui/Button';
 import ConfirmDialog from '../../../components/ui/ConfirmDialog';
 
@@ -18,11 +20,14 @@ export default function StandaloneSettingsPage() {
 
   const [formData, setFormData] = useState({
     name: event?.name || '',
-    category: event?.category || '',
+    category: normalizeEventCategory(event?.category),
     venue: event?.venue || '',
     date: event?.date || '',
+    time: event?.time || '',
+    registrationStartAt: toDateTimeLocalValue(event?.registrationStartAt),
+    registrationEndAt: toDateTimeLocalValue(event?.registrationEndAt),
     description: event?.description || '',
-    status: event?.status || 'Published',
+    status: normalizeEventStatus(event?.status || EVENT_STATUS.OPEN),
   });
 
   const [bankData, setBankData] = useState({
@@ -40,6 +45,12 @@ export default function StandaloneSettingsPage() {
     e.preventDefault();
     mockDb.updateStandaloneEvent(eventId, {
       ...formData,
+      registrationStartAt: formData.registrationStartAt
+        ? new Date(formData.registrationStartAt).toISOString()
+        : null,
+      registrationEndAt: formData.registrationEndAt
+        ? new Date(formData.registrationEndAt).toISOString()
+        : null,
       bankDetails: bankData,
     });
     setSavedSuccess(true);
@@ -90,22 +101,37 @@ export default function StandaloneSettingsPage() {
             </div>
             <div>
               <label className="block text-xs font-semibold text-[#111827] mb-1">Category</label>
-              <input
-                type="text"
+              <select
                 value={formData.category}
                 onChange={(e) => setFormData({ ...formData, category: e.target.value })}
                 className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#E5EAF1] rounded-xl focus:ring-2 focus:ring-[#2563EB] focus:outline-none"
-              />
+              >
+                {EVENT_CATEGORY_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label className="block text-xs font-semibold text-[#111827] mb-1">Event Date</label>
               <input
                 type="date"
                 value={formData.date}
                 onChange={(e) => setFormData({ ...formData, date: e.target.value })}
+                className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#E5EAF1] rounded-xl focus:ring-2 focus:ring-[#2563EB] focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[#111827] mb-1">Timing / Schedule</label>
+              <input
+                type="text"
+                value={formData.time}
+                onChange={(e) => setFormData({ ...formData, time: e.target.value })}
+                placeholder="e.g. 09:00 AM – 05:00 PM"
                 className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#E5EAF1] rounded-xl focus:ring-2 focus:ring-[#2563EB] focus:outline-none"
               />
             </div>
@@ -117,6 +143,40 @@ export default function StandaloneSettingsPage() {
                 onChange={(e) => setFormData({ ...formData, venue: e.target.value })}
                 className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#E5EAF1] rounded-xl focus:ring-2 focus:ring-[#2563EB] focus:outline-none"
               />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-[#111827] mb-1">Registration Start Date & Time</label>
+              <input
+                type="datetime-local"
+                value={formData.registrationStartAt}
+                onChange={(e) => setFormData({ ...formData, registrationStartAt: e.target.value })}
+                className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#E5EAF1] rounded-xl focus:ring-2 focus:ring-[#2563EB] focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[#111827] mb-1">Registration End Date & Time</label>
+              <input
+                type="datetime-local"
+                value={formData.registrationEndAt}
+                onChange={(e) => setFormData({ ...formData, registrationEndAt: e.target.value })}
+                className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#E5EAF1] rounded-xl focus:ring-2 focus:ring-[#2563EB] focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[#111827] mb-1">Event Status</label>
+              <select
+                value={formData.status}
+                onChange={(e) => setFormData({ ...formData, status: e.target.value })}
+                className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#E5EAF1] rounded-xl focus:ring-2 focus:ring-[#2563EB] focus:outline-none"
+              >
+                <option value={EVENT_STATUS.DRAFT}>Draft</option>
+                <option value={EVENT_STATUS.OPEN}>Open</option>
+                <option value={EVENT_STATUS.CLOSED}>Closed</option>
+                <option value={EVENT_STATUS.COMPLETED}>Completed</option>
+              </select>
             </div>
           </div>
 

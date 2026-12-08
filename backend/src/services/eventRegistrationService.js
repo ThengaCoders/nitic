@@ -45,8 +45,6 @@ async function getPublicEvent(eventId) {
     name: event.name,
     description: event.description,
     venue: event.venue,
-    startTime: event.startTime,
-    endTime: event.endTime,
     registrationStartAt: event.registrationStartAt,
     registrationEndAt: event.registrationEndAt,
     capacity: event.capacity,

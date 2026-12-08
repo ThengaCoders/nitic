@@ -19,6 +19,18 @@ import {
 import { mockDb } from '../../../data/mockData';
 import { useAuth } from '../../../context/AuthContext';
 import { formatCurrency } from '../../../utils/formatCurrency';
+import {
+  getEventCategoryLabel,
+  getEventDisplayStatus,
+  normalizeEventCategory,
+  normalizeEventStatus,
+  toDateTimeLocalValue
+} from '../../../utils/statusUtils';
+import EventFormFields from '../../../components/events/EventFormFields';
+import {
+  createDefaultEventFormData,
+  prepareEventPayload
+} from '../../../utils/eventFormUtils';
 import StatusBadge from '../../../components/ui/StatusBadge';
 import Button from '../../../components/ui/Button';
 import SearchInput from '../../../components/ui/SearchInput';
@@ -42,48 +54,45 @@ export default function FestEventsPage() {
   const [editEventTarget, setEditEventTarget] = useState(null);
 
   // New event form state
-  const [formData, setFormData] = useState({
-    name: '',
-    category: 'Technical',
-    date: '2027-03-27',
-    venue: fest?.venue || 'Main Stage',
-    club: 'General Club',
-    status: 'Draft',
-    ticketPrice: 199,
-    capacity: 250,
-  });
+  const [formData, setFormData] = useState(() =>
+    createDefaultEventFormData({
+      date: '2027-03-27',
+      time: '09:00 AM – 05:00 PM',
+      venue: fest?.venue || 'Main Stage',
+      capacity: 250,
+    })
+  );
 
   // Edit event form state
-  const [editFormData, setEditFormData] = useState({
-    name: '',
-    category: 'Technical',
-    date: '',
-    venue: '',
-    club: '',
-    status: 'Draft',
-    ticketPrice: 0,
-    capacity: 0,
-  });
+  const [editFormData, setEditFormData] = useState(() => createDefaultEventFormData());
 
   const handleOpenEditModal = (event) => {
     setEditEventTarget(event);
-    setEditFormData({
-      name: event.name || '',
-      category: event.category || 'Technical',
-      date: event.date || '',
-      venue: event.venue || '',
-      club: event.club || '',
-      status: event.status || 'Draft',
-      ticketPrice: event.ticketPrice || event.price || 0,
-      capacity: event.capacity || event.metrics?.capacity || 200,
-    });
+    setEditFormData(
+      createDefaultEventFormData({
+        name: event.name || '',
+        category: normalizeEventCategory(event.category),
+        date: event.date || '',
+        time: event.time || '',
+        venue: event.venue || '',
+        ticketPrice: event.ticketPrice || event.price || 0,
+        capacity: event.capacity || event.metrics?.capacity || 200,
+        registrationStartAt: toDateTimeLocalValue(event.registrationStartAt),
+        registrationEndAt: toDateTimeLocalValue(event.registrationEndAt),
+        status: normalizeEventStatus(event.status),
+        description: event.description || '',
+      })
+    );
   };
 
   const filteredEvents = events.filter((e) => {
+    const categoryLabel = getEventCategoryLabel(e.category);
     const matchesSearch = e.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       (e.club && e.club.toLowerCase().includes(searchQuery.toLowerCase())) ||
+      categoryLabel.toLowerCase().includes(searchQuery.toLowerCase()) ||
       (e.category && e.category.toLowerCase().includes(searchQuery.toLowerCase()));
-    const matchesStatus = statusFilter === 'ALL' || e.status.toUpperCase() === statusFilter.toUpperCase();
+    const displayStatus = getEventDisplayStatus(e);
+    const matchesStatus = statusFilter === 'ALL' || displayStatus.toUpperCase() === statusFilter.toUpperCase();
     return matchesSearch && matchesStatus;
   });
 
@@ -91,34 +100,24 @@ export default function FestEventsPage() {
     e.preventDefault();
     if (!formData.name.trim()) return;
 
-    mockDb.createChildEvent(festId, {
-      ...formData,
-      ticketPrice: Number(formData.ticketPrice),
-      capacity: Number(formData.capacity)
-    });
+    mockDb.createChildEvent(festId, prepareEventPayload(formData));
     setEvents(mockDb.getChildEventsByFest(festId));
     setCreateModalOpen(false);
-    setFormData({
-      name: '',
-      category: 'Technical',
-      date: '2027-03-27',
-      venue: fest?.venue || 'Main Stage',
-      club: 'General Club',
-      status: 'Draft',
-      ticketPrice: 199,
-      capacity: 250,
-    });
+    setFormData(
+      createDefaultEventFormData({
+        date: '2027-03-27',
+        time: '09:00 AM – 05:00 PM',
+        venue: fest?.venue || 'Main Stage',
+        capacity: 250,
+      })
+    );
   };
 
   const handleUpdateEvent = (e) => {
     e.preventDefault();
     if (!editEventTarget || !editFormData.name.trim()) return;
 
-    mockDb.updateChildEvent(editEventTarget.id, {
-      ...editFormData,
-      ticketPrice: Number(editFormData.ticketPrice),
-      capacity: Number(editFormData.capacity),
-    });
+    mockDb.updateChildEvent(editEventTarget.id, prepareEventPayload(editFormData));
     setEvents(mockDb.getChildEventsByFest(festId));
     setEditEventTarget(null);
   };
@@ -174,19 +173,26 @@ export default function FestEventsPage() {
             placeholder="Search events by name, club (e.g. GPC, TECH), or category..."
           />
         </div>
-        <div className="flex items-center gap-2">
-          {['ALL', 'PUBLISHED', 'DRAFT'].map((s) => (
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+          {[
+            { label: 'All', value: 'ALL' },
+            { label: 'Open', value: 'OPEN' },
+            { label: 'Published', value: 'PUBLISHED' },
+            { label: 'Draft', value: 'DRAFT' },
+            { label: 'Closed', value: 'CLOSED' },
+            { label: 'Completed', value: 'COMPLETED' },
+          ].map((s) => (
             <button
-              key={s}
+              key={s.value}
               type="button"
-              onClick={() => setStatusFilter(s)}
-              className={`px-3 py-2 text-xs font-semibold rounded-xl border transition-all cursor-pointer ${
-                statusFilter === s
+              onClick={() => setStatusFilter(s.value)}
+              className={`px-3 py-2 text-xs font-semibold rounded-xl border transition-all cursor-pointer whitespace-nowrap ${
+                statusFilter === s.value
                   ? 'bg-[#163B78] text-white border-[#163B78]'
                   : 'bg-white text-[#64748B] border-[#E5EAF1] hover:bg-slate-50'
               }`}
             >
-              {s}
+              {s.label}
             </button>
           ))}
         </div>
@@ -267,11 +273,11 @@ export default function FestEventsPage() {
                   {/* Top line: Club/Category + Status Badge + Dropdown Actions */}
                   <div className="flex items-center justify-between gap-2 mb-3">
                     <span className="text-[11px] font-bold uppercase tracking-wider text-[#2563EB] bg-blue-50 px-2 py-0.5 rounded border border-blue-100">
-                      {item.club || item.category || 'Event'}
+                      {item.club || getEventCategoryLabel(item.category)}
                     </span>
                     
                     <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
-                      <StatusBadge status={item.status} size="xs" />
+                      <StatusBadge status={getEventDisplayStatus(item)} size="xs" />
                       <Dropdown items={dropdownItems} />
                     </div>
                   </div>
@@ -287,6 +293,12 @@ export default function FestEventsPage() {
                       <Calendar className="w-3.5 h-3.5 shrink-0 text-slate-400" />
                       <span>{item.date}</span>
                     </div>
+                    {item.time && (
+                      <div className="flex items-center gap-2">
+                        <Clock className="w-3.5 h-3.5 shrink-0 text-slate-400" />
+                        <span>{item.time}</span>
+                      </div>
+                    )}
                     <div className="flex items-center gap-2">
                       <MapPin className="w-3.5 h-3.5 shrink-0 text-slate-400" />
                       <span className="truncate">{item.venue || 'Campus Venue'}</span>
@@ -314,7 +326,7 @@ export default function FestEventsPage() {
 
                   <div className="flex items-center justify-between pt-1 border-t border-slate-50">
                     <span className="text-xs text-slate-500 font-medium">
-                      {item.category}
+                      {getEventCategoryLabel(item.category)}
                     </span>
                     
                     {isEditor ? (
@@ -350,121 +362,7 @@ export default function FestEventsPage() {
         title={`Create New Event in ${fest?.name || 'Fest'}`}
       >
         <form onSubmit={handleCreateEvent} className="space-y-4 text-left">
-          <div>
-            <label className="block text-xs font-bold text-[#111827] uppercase tracking-wider mb-1">
-              Event Name *
-            </label>
-            <input
-              type="text"
-              required
-              value={formData.name}
-              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-              placeholder="e.g. RoboWars 2027, Dance Battle, Hackathon"
-              className="w-full px-3.5 py-2 rounded-xl border border-[#E5EAF1] text-sm focus:outline-none focus:border-[#2563EB]"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-bold text-[#111827] uppercase tracking-wider mb-1">
-                Category
-              </label>
-              <select
-                value={formData.category}
-                onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl border border-[#E5EAF1] text-sm bg-white focus:outline-none focus:border-[#2563EB]"
-              >
-                <option value="Technical">Technical</option>
-                <option value="Cultural">Cultural</option>
-                <option value="Pro-Show">Pro-Show</option>
-                <option value="Workshop">Workshop</option>
-                <option value="Gaming">Gaming / Esports</option>
-                <option value="Management">Management</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-[#111827] uppercase tracking-wider mb-1">
-                Organizing Club
-              </label>
-              <input
-                type="text"
-                value={formData.club}
-                onChange={(e) => setFormData({ ...formData, club: e.target.value })}
-                placeholder="e.g. GPC, TECH, CSI, SAE"
-                className="w-full px-3 py-2 rounded-xl border border-[#E5EAF1] text-sm focus:outline-none focus:border-[#2563EB]"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-bold text-[#111827] uppercase tracking-wider mb-1">
-                Date
-              </label>
-              <input
-                type="date"
-                value={formData.date}
-                onChange={(e) => setFormData({ ...formData, date: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl border border-[#E5EAF1] text-sm focus:outline-none focus:border-[#2563EB]"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-[#111827] uppercase tracking-wider mb-1">
-                Venue
-              </label>
-              <input
-                type="text"
-                value={formData.venue}
-                onChange={(e) => setFormData({ ...formData, venue: e.target.value })}
-                placeholder="e.g. Open Air Theatre, IT Quad"
-                className="w-full px-3 py-2 rounded-xl border border-[#E5EAF1] text-sm focus:outline-none focus:border-[#2563EB]"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-bold text-[#111827] uppercase tracking-wider mb-1">
-                Ticket Price (₹)
-              </label>
-              <input
-                type="number"
-                min="0"
-                value={formData.ticketPrice}
-                onChange={(e) => setFormData({ ...formData, ticketPrice: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl border border-[#E5EAF1] text-sm focus:outline-none focus:border-[#2563EB]"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-[#111827] uppercase tracking-wider mb-1">
-                Capacity Limit
-              </label>
-              <input
-                type="number"
-                min="10"
-                value={formData.capacity}
-                onChange={(e) => setFormData({ ...formData, capacity: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl border border-[#E5EAF1] text-sm focus:outline-none focus:border-[#2563EB]"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold text-[#111827] uppercase tracking-wider mb-1">
-              Publish Status
-            </label>
-            <select
-              value={formData.status}
-              onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-              className="w-full px-3 py-2 rounded-xl border border-[#E5EAF1] text-sm bg-white focus:outline-none focus:border-[#2563EB]"
-            >
-              <option value="Draft">Draft (Hidden from public)</option>
-              <option value="Published">Published (Available for booking)</option>
-            </select>
-          </div>
+          <EventFormFields formData={formData} onChange={setFormData} />
 
           <div className="pt-4 flex items-center justify-end gap-2 border-t border-[#E5EAF1]">
             <Button variant="secondary" type="button" onClick={() => setCreateModalOpen(false)}>
@@ -484,118 +382,7 @@ export default function FestEventsPage() {
         title={`Edit Event: ${editEventTarget?.name || ''}`}
       >
         <form onSubmit={handleUpdateEvent} className="space-y-4 text-left">
-          <div>
-            <label className="block text-xs font-bold text-[#111827] uppercase tracking-wider mb-1">
-              Event Name *
-            </label>
-            <input
-              type="text"
-              required
-              value={editFormData.name}
-              onChange={(e) => setEditFormData({ ...editFormData, name: e.target.value })}
-              className="w-full px-3.5 py-2 rounded-xl border border-[#E5EAF1] text-sm focus:outline-none focus:border-[#2563EB]"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-bold text-[#111827] uppercase tracking-wider mb-1">
-                Category
-              </label>
-              <select
-                value={editFormData.category}
-                onChange={(e) => setEditFormData({ ...editFormData, category: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl border border-[#E5EAF1] text-sm bg-white focus:outline-none focus:border-[#2563EB]"
-              >
-                <option value="Technical">Technical</option>
-                <option value="Cultural">Cultural</option>
-                <option value="Pro-Show">Pro-Show</option>
-                <option value="Workshop">Workshop</option>
-                <option value="Gaming">Gaming / Esports</option>
-                <option value="Management">Management</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-[#111827] uppercase tracking-wider mb-1">
-                Organizing Club
-              </label>
-              <input
-                type="text"
-                value={editFormData.club}
-                onChange={(e) => setEditFormData({ ...editFormData, club: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl border border-[#E5EAF1] text-sm focus:outline-none focus:border-[#2563EB]"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-bold text-[#111827] uppercase tracking-wider mb-1">
-                Date
-              </label>
-              <input
-                type="date"
-                value={editFormData.date}
-                onChange={(e) => setEditFormData({ ...editFormData, date: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl border border-[#E5EAF1] text-sm focus:outline-none focus:border-[#2563EB]"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-[#111827] uppercase tracking-wider mb-1">
-                Venue
-              </label>
-              <input
-                type="text"
-                value={editFormData.venue}
-                onChange={(e) => setEditFormData({ ...editFormData, venue: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl border border-[#E5EAF1] text-sm focus:outline-none focus:border-[#2563EB]"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-bold text-[#111827] uppercase tracking-wider mb-1">
-                Ticket Price (₹)
-              </label>
-              <input
-                type="number"
-                min="0"
-                value={editFormData.ticketPrice}
-                onChange={(e) => setEditFormData({ ...editFormData, ticketPrice: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl border border-[#E5EAF1] text-sm focus:outline-none focus:border-[#2563EB]"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-[#111827] uppercase tracking-wider mb-1">
-                Capacity Limit
-              </label>
-              <input
-                type="number"
-                min="10"
-                value={editFormData.capacity}
-                onChange={(e) => setEditFormData({ ...editFormData, capacity: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl border border-[#E5EAF1] text-sm focus:outline-none focus:border-[#2563EB]"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold text-[#111827] uppercase tracking-wider mb-1">
-              Publish Status
-            </label>
-            <select
-              value={editFormData.status}
-              onChange={(e) => setEditFormData({ ...editFormData, status: e.target.value })}
-              className="w-full px-3 py-2 rounded-xl border border-[#E5EAF1] text-sm bg-white focus:outline-none focus:border-[#2563EB]"
-            >
-              <option value="Draft">Draft</option>
-              <option value="Published">Published</option>
-            </select>
-          </div>
+          <EventFormFields formData={editFormData} onChange={setEditFormData} isEdit />
 
           <div className="pt-4 flex items-center justify-end gap-2 border-t border-[#E5EAF1]">
             <Button variant="secondary" type="button" onClick={() => setEditEventTarget(null)}>

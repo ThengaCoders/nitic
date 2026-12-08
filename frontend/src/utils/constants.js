@@ -11,6 +11,31 @@ export const WORKSPACE_TYPES = {
   EDITOR_FEST: 'EDITOR_FEST'
 };
 
+export const FEST_STATUS = {
+  ONGOING: 'Ongoing',
+  UPCOMING: 'Upcoming',
+  EXPIRED: 'Expired'
+};
+
+export const EVENT_STATUS = {
+  DRAFT: 'DRAFT',
+  OPEN: 'OPEN',
+  CLOSED: 'CLOSED',
+  COMPLETED: 'COMPLETED'
+};
+
+export const EVENT_CATEGORY = {
+  WORKSHOPS: 'WORKSHOPS',
+  HACKATHONS: 'HACKATHONS',
+  OTHERS: 'OTHERS'
+};
+
+export const EVENT_CATEGORY_OPTIONS = [
+  { value: EVENT_CATEGORY.WORKSHOPS, label: 'Workshops' },
+  { value: EVENT_CATEGORY.HACKATHONS, label: 'Hackathons' },
+  { value: EVENT_CATEGORY.OTHERS, label: 'Others' }
+];
+
 export const STATUS_TYPES = {
   PUBLISHED: 'Published',
   DRAFT: 'Draft',

@@ -18,6 +18,9 @@ import { useAuth } from '../../../context/AuthContext';
 import { mockDb } from '../../../data/mockData';
 import { formatDateRange, formatDate } from '../../../utils/formatDate';
 import { formatCurrency } from '../../../utils/formatCurrency';
+import { getEventDisplayStatus, getFestStatus, sortFestsByStatusAndDate } from '../../../utils/statusUtils';
+import EventFormFields from '../../../components/events/EventFormFields';
+import { createDefaultEventFormData, prepareEventPayload } from '../../../utils/eventFormUtils';
 import Button from '../../../components/ui/Button';
 import StatusBadge from '../../../components/ui/StatusBadge';
 import Modal from '../../../components/ui/Modal';
@@ -39,34 +42,26 @@ export default function DashboardPage() {
   const [newFestData, setNewFestData] = useState({
     name: '',
     tagline: '',
-    college: currentUser?.college || 'National Institute of Technology Calicut',
     startDate: '',
-    endDate: '',
-    venue: '',
-    description: ''
+    endDate: ''
   });
 
   // New Standalone Event Form State
-  const [newStandaloneData, setNewStandaloneData] = useState({
-    name: '',
-    category: 'Hackathon',
-    date: '',
-    time: '09:00 AM – 05:00 PM',
-    venue: '',
-    ticketPrice: 299,
-    capacity: 200,
-    description: ''
-  });
+  const [newStandaloneData, setNewStandaloneData] = useState(() =>
+    createDefaultEventFormData({
+      time: '09:00 AM – 05:00 PM',
+      ticketPrice: 299
+    })
+  );
 
   const handleCreateFest = (e) => {
     e.preventDefault();
     if (!newFestData.name.trim()) return;
 
     const created = mockDb.createFest({
-      ...newFestData,
-      status: 'Published'
+      ...newFestData
     });
-    setFests(mockDb.getFests());
+    setFests(mockDb.getFests().filter(f => f.ownerId === currentUser.id || !f.ownerId));
     setCreateFestModalOpen(false);
     navigate(`/app/fests/${created.id}/overview`);
   };
@@ -75,14 +70,15 @@ export default function DashboardPage() {
     e.preventDefault();
     if (!newStandaloneData.name.trim()) return;
 
-    const created = mockDb.createStandaloneEvent({
-      ...newStandaloneData,
-      ticketPrice: Number(newStandaloneData.ticketPrice),
-      capacity: Number(newStandaloneData.capacity),
-      status: 'Published'
-    });
+    const created = mockDb.createStandaloneEvent(prepareEventPayload(newStandaloneData));
     setStandaloneEvents(mockDb.getStandaloneEvents());
     setCreateStandaloneModalOpen(false);
+    setNewStandaloneData(
+      createDefaultEventFormData({
+        time: '09:00 AM – 05:00 PM',
+        ticketPrice: 299
+      })
+    );
     navigate(`/app/standalone-events/${created.id}/overview`);
   };
 
@@ -143,7 +139,7 @@ export default function DashboardPage() {
           </div>
 
           <div className="space-y-3">
-            {fests.slice(0, 3).map((fest) => (
+            {sortFestsByStatusAndDate(fests).slice(0, 3).map((fest) => (
               <div
                 key={fest.id}
                 onClick={() => navigate(`/app/fests/${fest.id}/overview`)}
@@ -155,7 +151,7 @@ export default function DashboardPage() {
                       <h4 className="text-base font-bold text-[#111827] group-hover:text-[#2563EB] transition-colors">
                         {fest.name}
                       </h4>
-                      <StatusBadge status={fest.status} size="xs" />
+                      <StatusBadge status={getFestStatus(fest)} size="xs" />
                     </div>
                     <p className="text-xs text-[#64748B] mt-1 line-clamp-1">{fest.tagline}</p>
                   </div>
@@ -219,7 +215,7 @@ export default function DashboardPage() {
                     </h4>
                     <p className="text-xs text-[#64748B] mt-1">{formatDate(event.date)} • {event.venue}</p>
                   </div>
-                  <StatusBadge status={event.status} size="xs" />
+                  <StatusBadge status={getEventDisplayStatus(event)} size="xs" />
                 </div>
                 <div className="mt-3 pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-[#64748B]">
                   <span className="flex items-center gap-1 text-slate-500">
@@ -283,28 +279,15 @@ export default function DashboardPage() {
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-[#111827] mb-1">Tagline</label>
-              <input
-                type="text"
-                placeholder="e.g. Annual Cultural Festival"
-                value={newFestData.tagline}
-                onChange={(e) => setNewFestData({ ...newFestData, tagline: e.target.value })}
-                className="w-full px-3 py-2 text-sm bg-[#F8FAFC] border border-[#E5EAF1] rounded-xl focus:outline-none focus:border-[#2563EB] focus:bg-white"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-[#111827] mb-1">College / Organization *</label>
-              <input
-                type="text"
-                required
-                placeholder="e.g. NIT Calicut"
-                value={newFestData.college}
-                onChange={(e) => setNewFestData({ ...newFestData, college: e.target.value })}
-                className="w-full px-3 py-2 text-sm bg-[#F8FAFC] border border-[#E5EAF1] rounded-xl focus:outline-none focus:border-[#2563EB] focus:bg-white"
-              />
-            </div>
+          <div>
+            <label className="block text-xs font-semibold text-[#111827] mb-1">Tagline</label>
+            <input
+              type="text"
+              placeholder="e.g. Annual Cultural Festival"
+              value={newFestData.tagline}
+              onChange={(e) => setNewFestData({ ...newFestData, tagline: e.target.value })}
+              className="w-full px-3 py-2 text-sm bg-[#F8FAFC] border border-[#E5EAF1] rounded-xl focus:outline-none focus:border-[#2563EB] focus:bg-white"
+            />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
@@ -328,28 +311,6 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-[#111827] mb-1">Campus Venue</label>
-            <input
-              type="text"
-              placeholder="e.g. NIT Calicut Campus & Open Air Theatre"
-              value={newFestData.venue}
-              onChange={(e) => setNewFestData({ ...newFestData, venue: e.target.value })}
-              className="w-full px-3 py-2 text-sm bg-[#F8FAFC] border border-[#E5EAF1] rounded-xl focus:outline-none focus:border-[#2563EB] focus:bg-white"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-[#111827] mb-1">Description</label>
-            <textarea
-              rows={2}
-              placeholder="Brief description of the fest..."
-              value={newFestData.description}
-              onChange={(e) => setNewFestData({ ...newFestData, description: e.target.value })}
-              className="w-full px-3 py-2 text-sm bg-[#F8FAFC] border border-[#E5EAF1] rounded-xl focus:outline-none focus:border-[#2563EB] focus:bg-white resize-none"
-            />
-          </div>
-
           <div className="pt-3 flex justify-end gap-2 border-t border-[#E5EAF1]">
             <Button variant="secondary" onClick={() => setCreateFestModalOpen(false)}>
               Cancel
@@ -369,73 +330,7 @@ export default function DashboardPage() {
         description="Independent events possess their own tickets, orders, and dedicated bank account configuration."
       >
         <form onSubmit={handleCreateStandalone} className="space-y-4">
-          <div>
-            <label className="block text-xs font-semibold text-[#111827] mb-1">Event Title *</label>
-            <input
-              type="text"
-              required
-              placeholder="e.g. National AI Bootcamp, Hackathon Summit"
-              value={newStandaloneData.name}
-              onChange={(e) => setNewStandaloneData({ ...newStandaloneData, name: e.target.value })}
-              className="w-full px-3 py-2 text-sm bg-[#F8FAFC] border border-[#E5EAF1] rounded-xl focus:outline-none focus:border-[#2563EB] focus:bg-white"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-[#111827] mb-1">Category</label>
-              <input
-                type="text"
-                placeholder="e.g. Hackathon, Workshop"
-                value={newStandaloneData.category}
-                onChange={(e) => setNewStandaloneData({ ...newStandaloneData, category: e.target.value })}
-                className="w-full px-3 py-2 text-sm bg-[#F8FAFC] border border-[#E5EAF1] rounded-xl focus:outline-none focus:border-[#2563EB] focus:bg-white"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-[#111827] mb-1">Event Date</label>
-              <input
-                type="date"
-                value={newStandaloneData.date}
-                onChange={(e) => setNewStandaloneData({ ...newStandaloneData, date: e.target.value })}
-                className="w-full px-3 py-2 text-sm bg-[#F8FAFC] border border-[#E5EAF1] rounded-xl focus:outline-none focus:border-[#2563EB] focus:bg-white"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-[#111827] mb-1">Venue / Location</label>
-            <input
-              type="text"
-              placeholder="e.g. Aryabhatta Hall, NIT Calicut"
-              value={newStandaloneData.venue}
-              onChange={(e) => setNewStandaloneData({ ...newStandaloneData, venue: e.target.value })}
-              className="w-full px-3 py-2 text-sm bg-[#F8FAFC] border border-[#E5EAF1] rounded-xl focus:outline-none focus:border-[#2563EB] focus:bg-white"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-[#111827] mb-1">Ticket Price (₹)</label>
-              <input
-                type="number"
-                min="0"
-                value={newStandaloneData.ticketPrice}
-                onChange={(e) => setNewStandaloneData({ ...newStandaloneData, ticketPrice: e.target.value })}
-                className="w-full px-3 py-2 text-sm bg-[#F8FAFC] border border-[#E5EAF1] rounded-xl focus:outline-none focus:border-[#2563EB] focus:bg-white"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-[#111827] mb-1">Capacity</label>
-              <input
-                type="number"
-                min="1"
-                value={newStandaloneData.capacity}
-                onChange={(e) => setNewStandaloneData({ ...newStandaloneData, capacity: e.target.value })}
-                className="w-full px-3 py-2 text-sm bg-[#F8FAFC] border border-[#E5EAF1] rounded-xl focus:outline-none focus:border-[#2563EB] focus:bg-white"
-              />
-            </div>
-          </div>
+          <EventFormFields formData={newStandaloneData} onChange={setNewStandaloneData} />
 
           <div className="pt-3 flex justify-end gap-2 border-t border-[#E5EAF1]">
             <Button variant="secondary" onClick={() => setCreateStandaloneModalOpen(false)}>

@@ -6,8 +6,13 @@ const EventStatus = Object.freeze({
   DRAFT: 'DRAFT',
   OPEN: 'OPEN',
   CLOSED: 'CLOSED',
-  COMPLETED: 'COMPLETED',
-  CANCELLED: 'CANCELLED'
+  COMPLETED: 'COMPLETED'
+});
+
+const EventCategory = Object.freeze({
+  WORKSHOPS: 'WORKSHOPS',
+  HACKATHONS: 'HACKATHONS',
+  OTHERS: 'OTHERS'
 });
 
 const RegistrationStatus = Object.freeze({
@@ -31,6 +36,7 @@ const RegistrationFieldType = Object.freeze({
 
 module.exports = {
   EventStatus,
+  EventCategory,
   RegistrationStatus,
   RegistrationFieldType
 };

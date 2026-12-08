@@ -1,4 +1,3 @@
-import React, { useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { 
   Calendar, 
@@ -9,15 +8,13 @@ import {
   IndianRupee, 
   Settings,
   Building2,
-  ExternalLink,
   ChevronRight,
-  Clock,
-  Copy,
-  Check
+  Clock
 } from 'lucide-react';
 import { mockDb } from '../../../data/mockData';
 import { formatCurrency } from '../../../utils/formatCurrency';
 import { formatDate } from '../../../utils/formatDate';
+import { getEventCategoryLabel, getEventDisplayStatus } from '../../../utils/statusUtils';
 import StatCard from '../../../components/ui/StatCard';
 import StatusBadge from '../../../components/ui/StatusBadge';
 import Button from '../../../components/ui/Button';
@@ -28,15 +25,6 @@ export default function StandaloneOverviewPage() {
   const tickets = mockDb.getTicketsByEventId(eventId);
   const orders = mockDb.getOrdersByEventId(eventId);
   const attendees = mockDb.getAttendeesByEventId(eventId);
-  const [copied, setCopied] = useState(false);
-
-  const publicUrl = `nitic.in/events/${eventId}`;
-
-  const handleCopyLink = () => {
-    navigator.clipboard?.writeText(`https://${publicUrl}`);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2500);
-  };
 
   return (
     <div className="space-y-6 text-left">
@@ -46,9 +34,9 @@ export default function StandaloneOverviewPage() {
           <div className="space-y-1.5">
             <div className="flex items-center gap-2">
               <span className="text-[11px] font-bold uppercase tracking-wider text-purple-700 bg-purple-50 px-2.5 py-0.5 rounded border border-purple-100">
-                {event?.category || 'Standalone Event'}
+                {getEventCategoryLabel(event?.category)}
               </span>
-              <StatusBadge status={event?.status || 'Published'} size="sm" />
+              <StatusBadge status={getEventDisplayStatus(event)} size="sm" />
             </div>
             <h2 className="text-xl sm:text-2xl font-extrabold text-[#111827] tracking-tight">
               {event?.name || 'Standalone Event Overview'}
@@ -72,31 +60,6 @@ export default function StandaloneOverviewPage() {
                 <Building2 className="w-3.5 h-3.5" />
                 {event?.bankDetails?.bankName ? `Direct Bank: ${event.bankDetails.bankName}` : 'Bank Setup Required'}
               </span>
-            </div>
-
-            {/* Public Link */}
-            <div className="flex items-center gap-2 pt-2">
-              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Public Link:</span>
-              <span className="font-mono text-xs text-[#2563EB] bg-blue-50 px-2.5 py-1 rounded-lg border border-blue-100">
-                {publicUrl}
-              </span>
-              <button
-                type="button"
-                onClick={handleCopyLink}
-                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-slate-100 text-[#111827] hover:bg-slate-200 transition-colors cursor-pointer"
-              >
-                {copied ? (
-                  <>
-                    <Check className="w-3.5 h-3.5 text-emerald-600" />
-                    <span className="text-emerald-700 font-bold">Copied</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="w-3.5 h-3.5 text-slate-500" />
-                    <span>Copy Link</span>
-                  </>
-                )}
-              </button>
             </div>
           </div>
 

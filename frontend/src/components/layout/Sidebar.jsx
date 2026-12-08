@@ -180,7 +180,7 @@ export default function Sidebar({ onCloseMobile }) {
               Fest Workspace
             </div>
             <div className="text-sm font-bold text-[#111827] truncate">{fest.name}</div>
-            <div className="text-[11px] text-[#64748B] truncate mt-0.5">{fest.tagline || fest.venue}</div>
+            <div className="text-[11px] text-[#64748B] truncate mt-0.5">{fest.tagline}</div>
 
             <Link
               to="/app/fests"

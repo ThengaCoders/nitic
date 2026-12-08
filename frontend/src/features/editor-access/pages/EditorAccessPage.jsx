@@ -8,12 +8,13 @@ import {
   Lock, 
   LogOut,
   ExternalLink,
-  MapPin,
   Clock,
   Sparkles
 } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import { mockDb } from '../../../data/mockData';
+import { getFestStatus, sortFestsByStatusAndDate } from '../../../utils/statusUtils';
+import StatusBadge from '../../../components/ui/StatusBadge';
 import Button from '../../../components/ui/Button';
 import Dropdown from '../../../components/ui/Dropdown';
 import ConfirmDialog from '../../../components/ui/ConfirmDialog';
@@ -26,7 +27,7 @@ export default function EditorAccessPage() {
 
   // Strictly ONLY retrieve fests where the user is an Editor, NOT the owner/creator
   const editorFests = useMemo(() => {
-    return mockDb.getEditorFestsForUser(currentUser?.id);
+    return sortFestsByStatusAndDate(mockDb.getEditorFestsForUser(currentUser?.id));
   }, [currentUser?.id, currentUser?.editorFests, dataVersion]);
 
   const handleConfirmLeave = () => {
@@ -96,9 +97,12 @@ export default function EditorAccessPage() {
                   <div>
                     {/* Top line badge & 3-dot dropdown */}
                     <div className="flex items-center justify-between gap-2 mb-2.5">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                        Editor Access Granted
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                          Editor Access Granted
+                        </span>
+                        <StatusBadge status={getFestStatus(fest)} size="xs" />
+                      </div>
 
                       <Dropdown
                         items={[
@@ -116,17 +120,13 @@ export default function EditorAccessPage() {
                       {fest.name}
                     </h3>
                     <p className="text-xs text-[#64748B] mt-1 line-clamp-1">
-                      {fest.tagline || fest.venue}
+                      {fest.tagline}
                     </p>
 
                     <div className="mt-3 space-y-1 text-xs text-[#64748B]">
                       <div className="flex items-center gap-2">
                         <Calendar className="w-3.5 h-3.5 text-slate-400" />
                         <span>{fest.startDate} to {fest.endDate}</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <MapPin className="w-3.5 h-3.5 text-slate-400" />
-                        <span className="truncate">{fest.venue}</span>
                       </div>
                     </div>
                   </div>

@@ -20,6 +20,10 @@ import {
 import { mockDb } from '../../../data/mockData';
 import { formatCurrency } from '../../../utils/formatCurrency';
 import { formatDate } from '../../../utils/formatDate';
+import { EVENT_CATEGORY } from '../../../utils/constants';
+import { getEventCategoryLabel, getEventDisplayStatus, normalizeEventCategory } from '../../../utils/statusUtils';
+import EventFormFields from '../../../components/events/EventFormFields';
+import { createDefaultEventFormData, prepareEventPayload } from '../../../utils/eventFormUtils';
 import StatusBadge from '../../../components/ui/StatusBadge';
 import Button from '../../../components/ui/Button';
 import SearchInput from '../../../components/ui/SearchInput';
@@ -36,28 +40,27 @@ export default function StandaloneEventsPage() {
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
 
-  const [formData, setFormData] = useState({
-    name: '',
-    category: 'Hackathon',
-    date: '2026-11-20',
-    time: '09:00 AM – 05:00 PM',
-    venue: 'Aryabhatta Hall, NIT Calicut',
-    status: 'Published',
-    ticketPrice: 299,
-    capacity: 200,
-    description: ''
-  });
+  const [formData, setFormData] = useState(() =>
+    createDefaultEventFormData({
+      date: '2026-11-20',
+      time: '09:00 AM – 05:00 PM',
+      venue: 'Aryabhatta Hall, NIT Calicut',
+      ticketPrice: 299
+    })
+  );
 
   const filteredEvents = events.filter((e) => {
+    const categoryLabel = getEventCategoryLabel(e.category);
     const matchesSearch =
       e.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (e.category && e.category.toLowerCase().includes(searchQuery.toLowerCase())) ||
+      categoryLabel.toLowerCase().includes(searchQuery.toLowerCase()) ||
       (e.venue && e.venue.toLowerCase().includes(searchQuery.toLowerCase()));
 
+    const displayStatus = getEventDisplayStatus(e);
     const matchesCategory =
       categoryFilter === 'ALL' ||
-      e.category?.toUpperCase() === categoryFilter.toUpperCase() ||
-      e.status?.toUpperCase() === categoryFilter.toUpperCase();
+      normalizeEventCategory(e.category) === categoryFilter ||
+      displayStatus.toUpperCase() === categoryFilter.toUpperCase();
 
     return matchesSearch && matchesCategory;
   });
@@ -66,24 +69,17 @@ export default function StandaloneEventsPage() {
     e.preventDefault();
     if (!formData.name.trim()) return;
 
-    const created = mockDb.createStandaloneEvent({
-      ...formData,
-      ticketPrice: Number(formData.ticketPrice),
-      capacity: Number(formData.capacity),
-    });
+    const created = mockDb.createStandaloneEvent(prepareEventPayload(formData));
     setEvents(mockDb.getStandaloneEvents());
     setCreateModalOpen(false);
-    setFormData({
-      name: '',
-      category: 'Hackathon',
-      date: '2026-11-20',
-      time: '09:00 AM – 05:00 PM',
-      venue: 'Aryabhatta Hall, NIT Calicut',
-      status: 'Published',
-      ticketPrice: 299,
-      capacity: 200,
-      description: ''
-    });
+    setFormData(
+      createDefaultEventFormData({
+        date: '2026-11-20',
+        time: '09:00 AM – 05:00 PM',
+        venue: 'Aryabhatta Hall, NIT Calicut',
+        ticketPrice: 299
+      })
+    );
     navigate(`/app/standalone-events/${created.id}/overview`);
   };
 
@@ -134,9 +130,14 @@ export default function StandaloneEventsPage() {
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
           {[
             { label: 'All', value: 'ALL' },
+            { label: 'Open', value: 'OPEN' },
             { label: 'Published', value: 'PUBLISHED' },
-            { label: 'Hackathons', value: 'HACKATHON' },
-            { label: 'Workshops', value: 'WORKSHOP' },
+            { label: 'Draft', value: 'DRAFT' },
+            { label: 'Closed', value: 'CLOSED' },
+            { label: 'Completed', value: 'COMPLETED' },
+            { label: 'Hackathons', value: EVENT_CATEGORY.HACKATHONS },
+            { label: 'Workshops', value: EVENT_CATEGORY.WORKSHOPS },
+            { label: 'Others', value: EVENT_CATEGORY.OTHERS },
           ].map((cat) => (
             <button
               key={cat.value}
@@ -178,11 +179,11 @@ export default function StandaloneEventsPage() {
                   {/* Top Bar: Category Tag, Status & Action Menu */}
                   <div className="flex items-center justify-between gap-2 mb-3">
                     <span className="text-[11px] font-bold uppercase tracking-wider text-purple-700 bg-purple-50 px-2 py-0.5 rounded border border-purple-100">
-                      {item.category || 'Standalone'}
+                      {getEventCategoryLabel(item.category)}
                     </span>
 
                     <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
-                      <StatusBadge status={item.status} size="xs" />
+                      <StatusBadge status={getEventDisplayStatus(item)} size="xs" />
                       
                       <Dropdown
                         items={[
@@ -294,110 +295,7 @@ export default function StandaloneEventsPage() {
         subtitle="Independent events possess their own tickets, orders, and bank payout settings."
       >
         <form onSubmit={handleCreate} className="space-y-4 text-left">
-          <div>
-            <label className="block text-xs font-semibold text-[#111827] mb-1">
-              Event Title *
-            </label>
-            <input
-              type="text"
-              required
-              value={formData.name}
-              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-              placeholder="e.g. National AI Bootcamp, 36hr Hackathon"
-              className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#E5EAF1] rounded-xl focus:ring-2 focus:ring-[#2563EB] focus:outline-none"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-[#111827] mb-1">
-                Category
-              </label>
-              <input
-                type="text"
-                value={formData.category}
-                onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                placeholder="e.g. Hackathon, Workshop"
-                className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#E5EAF1] rounded-xl focus:ring-2 focus:ring-[#2563EB] focus:outline-none"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-[#111827] mb-1">
-                Event Date
-              </label>
-              <input
-                type="date"
-                value={formData.date}
-                onChange={(e) => setFormData({ ...formData, date: e.target.value })}
-                className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#E5EAF1] rounded-xl focus:ring-2 focus:ring-[#2563EB] focus:outline-none"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-[#111827] mb-1">
-                Timing / Schedule
-              </label>
-              <input
-                type="text"
-                value={formData.time}
-                onChange={(e) => setFormData({ ...formData, time: e.target.value })}
-                placeholder="e.g. 09:00 AM – 05:00 PM"
-                className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#E5EAF1] rounded-xl focus:ring-2 focus:ring-[#2563EB] focus:outline-none"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-[#111827] mb-1">
-                Venue / Location
-              </label>
-              <input
-                type="text"
-                value={formData.venue}
-                onChange={(e) => setFormData({ ...formData, venue: e.target.value })}
-                placeholder="e.g. Aryabhatta Hall, NIT Calicut"
-                className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#E5EAF1] rounded-xl focus:ring-2 focus:ring-[#2563EB] focus:outline-none"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-[#111827] mb-1">
-                Ticket Price (₹)
-              </label>
-              <input
-                type="number"
-                min="0"
-                value={formData.ticketPrice}
-                onChange={(e) => setFormData({ ...formData, ticketPrice: e.target.value })}
-                className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#E5EAF1] rounded-xl focus:ring-2 focus:ring-[#2563EB] focus:outline-none"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-[#111827] mb-1">
-                Total Capacity
-              </label>
-              <input
-                type="number"
-                min="1"
-                value={formData.capacity}
-                onChange={(e) => setFormData({ ...formData, capacity: e.target.value })}
-                className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#E5EAF1] rounded-xl focus:ring-2 focus:ring-[#2563EB] focus:outline-none"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-[#111827] mb-1">Description</label>
-            <textarea
-              rows={2}
-              value={formData.description}
-              onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-              placeholder="Short description of the event, eligibility, or rules..."
-              className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#E5EAF1] rounded-xl focus:ring-2 focus:ring-[#2563EB] focus:outline-none resize-none"
-            />
-          </div>
+          <EventFormFields formData={formData} onChange={setFormData} />
 
           <div className="pt-3 border-t border-[#E5EAF1] flex items-center justify-end gap-2.5">
             <Button

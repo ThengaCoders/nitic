@@ -1,4 +1,3 @@
-import React, { useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { 
   Ticket, 
@@ -7,18 +6,13 @@ import {
   Users, 
   Calendar, 
   ChevronRight, 
-  ArrowRight, 
-  Clock, 
-  Building,
   Plus,
-  Copy,
-  Check,
-  ExternalLink,
   Layers
 } from 'lucide-react';
 import { mockDb } from '../../../data/mockData';
 import { formatCurrency } from '../../../utils/formatCurrency';
 import { formatDateRange, formatDate } from '../../../utils/formatDate';
+import { getEventDisplayStatus, getFestStatus } from '../../../utils/statusUtils';
 import StatCard from '../../../components/ui/StatCard';
 import Button from '../../../components/ui/Button';
 import StatusBadge from '../../../components/ui/StatusBadge';
@@ -26,7 +20,6 @@ import StatusBadge from '../../../components/ui/StatusBadge';
 export default function FestOverviewPage() {
   const { festId } = useParams();
   const navigate = useNavigate();
-  const [copied, setCopied] = useState(false);
 
   const fest = mockDb.getFestById(festId);
   const childEvents = mockDb.getChildEvents(festId);
@@ -51,14 +44,6 @@ export default function FestOverviewPage() {
   const totalOrdersCount = fest.metrics?.totalOrders || orders.length;
   const totalAttendeesCount = fest.metrics?.totalAttendees || attendees.length;
 
-  const publicUrl = `nitic.in/fests/${fest.id}`;
-
-  const handleCopyLink = () => {
-    navigator.clipboard?.writeText(`https://${publicUrl}`);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2500);
-  };
-
   return (
     <div className="space-y-8 text-left">
       {/* Fest Header Banner */}
@@ -66,39 +51,13 @@ export default function FestOverviewPage() {
         <div className="space-y-1.5">
           <div className="flex items-center gap-2">
             <h2 className="text-2xl font-extrabold text-[#111827] tracking-tight">{fest.name}</h2>
-            <StatusBadge status={fest.status} size="sm" />
+            <StatusBadge status={getFestStatus(fest)} size="sm" />
           </div>
           <p className="text-xs sm:text-sm text-[#64748B]">{fest.tagline}</p>
           
           <div className="flex flex-wrap items-center gap-4 text-xs text-[#64748B] pt-1">
             <span>📅 {formatDateRange(fest.startDate, fest.endDate)}</span>
-            <span>📍 {fest.venue}</span>
             <span>🏦 Bank: {fest.bankDetails?.bankName} ({fest.bankDetails?.accountNumber})</span>
-          </div>
-
-          {/* Public Booking Link with Copy Button */}
-          <div className="flex items-center gap-2 pt-2">
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Public Link:</span>
-            <span className="font-mono text-xs text-[#2563EB] bg-blue-50 px-2.5 py-1 rounded-lg border border-blue-100">
-              {publicUrl}
-            </span>
-            <button
-              type="button"
-              onClick={handleCopyLink}
-              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-slate-100 text-[#111827] hover:bg-slate-200 transition-colors cursor-pointer"
-            >
-              {copied ? (
-                <>
-                  <Check className="w-3.5 h-3.5 text-emerald-600" />
-                  <span className="text-emerald-700 font-bold">Copied</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="w-3.5 h-3.5 text-slate-500" />
-                  <span>Copy Link</span>
-                </>
-              )}
-            </button>
           </div>
         </div>
 
@@ -182,7 +141,7 @@ export default function FestOverviewPage() {
                     <span className="text-[10px] font-semibold bg-slate-100 text-[#64748B] px-1.5 py-0.5 rounded border border-slate-200">
                       {ev.club || 'Club'}
                     </span>
-                    <StatusBadge status={ev.status} size="xs" />
+                    <StatusBadge status={getEventDisplayStatus(ev)} size="xs" />
                   </div>
                   <div className="text-xs text-[#64748B] mt-1">
                     {formatDate(ev.date)} • {ev.venue}

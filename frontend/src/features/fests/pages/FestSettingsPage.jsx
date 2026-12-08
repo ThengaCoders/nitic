@@ -22,12 +22,8 @@ export default function FestSettingsPage() {
   const [formData, setFormData] = useState({
     name: fest?.name || '',
     tagline: fest?.tagline || '',
-    college: fest?.college || 'National Institute of Technology Calicut',
-    venue: fest?.venue || '',
     startDate: fest?.startDate || '',
     endDate: fest?.endDate || '',
-    description: fest?.description || '',
-    status: fest?.status || 'Published',
   });
 
   const [bankData, setBankData] = useState({
@@ -100,27 +96,6 @@ export default function FestSettingsPage() {
                 type="text"
                 value={formData.tagline}
                 onChange={(e) => setFormData({ ...formData, tagline: e.target.value })}
-                className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#E5EAF1] rounded-xl focus:ring-2 focus:ring-[#2563EB] focus:outline-none"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-[#111827] mb-1">College / Institute</label>
-              <input
-                type="text"
-                value={formData.college}
-                onChange={(e) => setFormData({ ...formData, college: e.target.value })}
-                className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#E5EAF1] rounded-xl focus:ring-2 focus:ring-[#2563EB] focus:outline-none"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-[#111827] mb-1">Venue / Campus</label>
-              <input
-                type="text"
-                value={formData.venue}
-                onChange={(e) => setFormData({ ...formData, venue: e.target.value })}
                 className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#E5EAF1] rounded-xl focus:ring-2 focus:ring-[#2563EB] focus:outline-none"
               />
             </div>

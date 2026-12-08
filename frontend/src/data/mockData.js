@@ -1,4 +1,4 @@
-import { STATUS_TYPES, PAYMENT_STATUS } from '../utils/constants';
+import { EVENT_CATEGORY, EVENT_STATUS, PAYMENT_STATUS } from '../utils/constants';
 
 export const INITIAL_USERS = [
   {
@@ -17,11 +17,8 @@ export const INITIAL_FESTS = [
     id: 'fest-ragam-27',
     name: "Ragam '27",
     tagline: 'Annual Cultural Festival of NIT Calicut',
-    description: 'South India’s biggest cultural festival featuring mega pro-shows, cultural competitions, dance battles, and musical events across 4 days.',
     startDate: '2026-10-14',
     endDate: '2026-10-17',
-    venue: 'NIT Calicut Main Campus & Open Air Theatre',
-    status: STATUS_TYPES.PUBLISHED,
     ownerId: 'user-admin-1',
     bankDetails: {
       accountHolder: 'Ragam Cultural Organizing Committee',
@@ -42,11 +39,8 @@ export const INITIAL_FESTS = [
     id: 'fest-tathva-26',
     name: "Tathva '26",
     tagline: 'Annual Techno-Management Fest',
-    description: 'Premier national techno-management festival attracting engineering talent from across India for robotics, hackathons, and technology lectures.',
     startDate: '2026-11-06',
     endDate: '2026-11-09',
-    venue: 'Department Quad & Auditorium, NIT Calicut',
-    status: STATUS_TYPES.PUBLISHED,
     ownerId: 'user-admin-1',
     bankDetails: {
       accountHolder: 'Tathva Technology Committee',
@@ -67,11 +61,8 @@ export const INITIAL_FESTS = [
     id: 'fest-techfest-26',
     name: 'NITC Winter Conclave',
     tagline: 'Inter-College Research & Entrepreneurship Summit',
-    description: 'Two-day academic summit featuring research papers, keynote speeches by industry pioneers, and pitch competitions.',
     startDate: '2027-02-12',
     endDate: '2027-02-14',
-    venue: 'Aryabhatta Seminar Hall, NITC',
-    status: STATUS_TYPES.DRAFT,
     ownerId: 'user-admin-1',
     bankDetails: {
       accountHolder: 'NITC Academic Conclave Account',
@@ -92,11 +83,8 @@ export const INITIAL_FESTS = [
     id: 'fest-dhanak-26',
     name: "Dhanak '26",
     tagline: 'Annual Cultural Festival of IIST Trivandrum',
-    description: 'Premier cultural & space technology festival hosted by Indian Institute of Space Science and Technology.',
     startDate: '2026-11-20',
     endDate: '2026-11-23',
-    venue: 'IIST Valiamala Campus, Trivandrum',
-    status: STATUS_TYPES.PUBLISHED,
     ownerId: 'user-admin-ext', // Owned by external host account
     bankDetails: {
       accountHolder: 'Dhanak Student Activity Council',
@@ -119,11 +107,14 @@ export const INITIAL_STANDALONE_EVENTS = [
   {
     id: 'event-ai-bootcamp',
     name: 'National AI & Generative Agents Bootcamp',
+    category: EVENT_CATEGORY.WORKSHOPS,
     description: 'Intensive two-day hands-on workshop building production agentic workflows, LLM orchestration, and fine-tuning with industry engineers.',
     date: '2026-10-24',
     time: '09:00 AM – 05:00 PM',
     venue: 'CSE Department Lab 3 & Online',
-    status: STATUS_TYPES.PUBLISHED,
+    registrationStartAt: '2026-10-01T09:00:00+05:30',
+    registrationEndAt: '2026-10-23T23:59:00+05:30',
+    status: EVENT_STATUS.OPEN,
     ownerId: 'user-admin-1',
     bankDetails: {
       accountHolder: 'AI Workshop Executive Committee',
@@ -142,11 +133,14 @@ export const INITIAL_STANDALONE_EVENTS = [
   {
     id: 'event-hack-summit',
     name: 'Inter-College 36hr Hackathon',
+    category: EVENT_CATEGORY.HACKATHONS,
     description: 'Flagship open innovation hackathon with hardware and software tracks, sponsor mentorship, and ₹2,00,000 prize pool.',
-    date: '2026-11-20',
+    date: '2027-02-20',
     time: '06:00 PM onwards',
     venue: 'Center for Innovation & Entrepreneurship (IEDC)',
-    status: STATUS_TYPES.PUBLISHED,
+    registrationStartAt: '2027-01-15T09:00:00+05:30',
+    registrationEndAt: '2027-02-18T23:59:00+05:30',
+    status: EVENT_STATUS.OPEN,
     ownerId: 'user-admin-1',
     bankDetails: {
       accountHolder: 'NITC Innovation Council Hack Account',
@@ -175,7 +169,8 @@ export const INITIAL_CHILD_EVENTS = [
     time: '07:00 PM',
     venue: 'Main Arena Stage',
     description: 'Headline live artist concert featuring leading national artists, stadium sound, and vibrant lighting.',
-    status: STATUS_TYPES.PUBLISHED,
+    registrationStartAt: '2026-09-20T09:00:00+05:30',
+    status: EVENT_STATUS.COMPLETED,
     metrics: {
       ticketsSold: 1560,
       capacity: 1600,
@@ -193,7 +188,8 @@ export const INITIAL_CHILD_EVENTS = [
     time: '05:00 PM',
     venue: 'Open Air Theatre',
     description: 'Premier national rock band competition with collegiate and independent bands competing live.',
-    status: STATUS_TYPES.PUBLISHED,
+    registrationStartAt: '2026-09-20T09:00:00+05:30',
+    status: EVENT_STATUS.OPEN,
     metrics: {
       ticketsSold: 320,
       capacity: 350,
@@ -211,7 +207,8 @@ export const INITIAL_CHILD_EVENTS = [
     time: '06:00 PM',
     venue: 'Main Arena Stage',
     description: 'Inter-college collegiate dance competition showcasing high-energy western and fusion choreography.',
-    status: STATUS_TYPES.PUBLISHED,
+    registrationStartAt: '2026-09-20T09:00:00+05:30',
+    status: EVENT_STATUS.CLOSED,
     metrics: {
       ticketsSold: 330,
       capacity: 400,
@@ -229,7 +226,8 @@ export const INITIAL_CHILD_EVENTS = [
     time: '10:00 AM',
     venue: 'Student Activity Center',
     description: 'Competitive Valorant, FIFA, and BGMI multi-day campus gaming tournament.',
-    status: STATUS_TYPES.PUBLISHED,
+    registrationStartAt: '2026-09-25T10:00:00+05:30',
+    status: EVENT_STATUS.OPEN,
     metrics: {
       ticketsSold: 180,
       capacity: 200,
@@ -249,7 +247,8 @@ export const INITIAL_CHILD_EVENTS = [
     time: '11:00 AM',
     venue: 'Outdoor Combat Arena',
     description: 'Fierce combat robotics duel featuring 15kg and 30kg remote-controlled machines in a steel cage.',
-    status: STATUS_TYPES.PUBLISHED,
+    registrationStartAt: '2026-10-15T09:00:00+05:30',
+    status: EVENT_STATUS.OPEN,
     metrics: {
       ticketsSold: 60,
       capacity: 64,
@@ -267,7 +266,8 @@ export const INITIAL_CHILD_EVENTS = [
     time: '09:00 AM',
     venue: 'Software Engineering Labs',
     description: 'Non-stop software hackathon across Web3, FinTech, and Generative AI problem statements.',
-    status: STATUS_TYPES.PUBLISHED,
+    registrationStartAt: '2027-01-10T09:00:00+05:30',
+    status: EVENT_STATUS.OPEN,
     metrics: {
       ticketsSold: 240,
       capacity: 250,
@@ -285,7 +285,8 @@ export const INITIAL_CHILD_EVENTS = [
     time: '10:00 AM',
     venue: 'Mechanical Seminar Hall',
     description: 'Certified hands-on workshop on electric motor drives, BMS integration, and battery thermal modeling.',
-    status: STATUS_TYPES.PUBLISHED,
+    registrationStartAt: '2026-10-10T09:00:00+05:30',
+    status: EVENT_STATUS.COMPLETED,
     metrics: {
       ticketsSold: 170,
       capacity: 180,
@@ -305,7 +306,8 @@ export const INITIAL_CHILD_EVENTS = [
     time: '02:00 PM',
     venue: 'Auditorium Main',
     description: 'Keynote panels with deep-tech founders and university research incubators.',
-    status: STATUS_TYPES.DRAFT,
+    registrationStartAt: '2027-01-20T09:00:00+05:30',
+    status: EVENT_STATUS.DRAFT,
     metrics: {
       ticketsSold: 0,
       capacity: 300,
@@ -325,7 +327,8 @@ export const INITIAL_CHILD_EVENTS = [
     venue: 'Valiamala Open Air Amphitheatre',
     ticketPrice: 199,
     capacity: 350,
-    status: STATUS_TYPES.PUBLISHED,
+    registrationStartAt: '2026-10-20T09:00:00+05:30',
+    status: EVENT_STATUS.OPEN,
     description: 'Premier national inter-college Western and Eastern group choreography competition.',
     metrics: {
       ticketsSold: 280,
@@ -346,7 +349,8 @@ export const INITIAL_CHILD_EVENTS = [
     venue: 'Space Tech Complex Auditorium',
     ticketPrice: 149,
     capacity: 150,
-    status: STATUS_TYPES.PUBLISHED,
+    registrationStartAt: '2027-01-25T10:00:00+05:30',
+    status: EVENT_STATUS.OPEN,
     description: 'Solve real orbital mechanics and satellite telemetry case studies with ISRO scientists.',
     metrics: {
       ticketsSold: 120,
@@ -770,6 +774,41 @@ if (!childEventsState.find((e) => e.festId === 'fest-dhanak-26')) {
   setStored(STORAGE_KEYS.CHILD_EVENTS, childEventsState);
 }
 
+// Backfill category/registrationStartAt/registrationEndAt/status on stale localStorage snapshots for seeded events
+const initialStandaloneById = new Map(INITIAL_STANDALONE_EVENTS.map((e) => [e.id, e]));
+let standaloneMigrated = false;
+standaloneEventsState = standaloneEventsState.map((e) => {
+  const initial = initialStandaloneById.get(e.id);
+  if (initial && (e.registrationStartAt === undefined || e.category === undefined || e.registrationEndAt === undefined)) {
+    standaloneMigrated = true;
+    return {
+      ...e,
+      category: e.category ?? initial.category,
+      registrationStartAt: e.registrationStartAt ?? initial.registrationStartAt,
+      registrationEndAt: e.registrationEndAt ?? initial.registrationEndAt,
+      status: e.status ?? initial.status
+    };
+  }
+  return e;
+});
+if (standaloneMigrated) {
+  setStored(STORAGE_KEYS.STANDALONE_EVENTS, standaloneEventsState);
+}
+
+const initialChildById = new Map(INITIAL_CHILD_EVENTS.map((e) => [e.id, e]));
+let childMigrated = false;
+childEventsState = childEventsState.map((e) => {
+  const initial = initialChildById.get(e.id);
+  if (initial && e.registrationStartAt === undefined) {
+    childMigrated = true;
+    return { ...e, registrationStartAt: initial.registrationStartAt, status: initial.status };
+  }
+  return e;
+});
+if (childMigrated) {
+  setStored(STORAGE_KEYS.CHILD_EVENTS, childEventsState);
+}
+
 export const mockDb = {
   // Users
   getUsers: () => [...usersState],
@@ -795,7 +834,6 @@ export const mockDb = {
     const newFest = {
       id: `fest-${Date.now()}`,
       metrics: { totalRevenue: 0, totalTicketsSold: 0, totalOrders: 0, totalAttendees: 0, eventsCount: 0 },
-      status: STATUS_TYPES.PUBLISHED,
       bankDetails: {
         accountHolder: `${data.name} Organizing Committee`,
         accountNumber: '••••••••0000',
@@ -835,7 +873,7 @@ export const mockDb = {
     const newEvent = {
       id: `event-${Date.now()}`,
       metrics: { totalRevenue: 0, totalTicketsSold: 0, totalOrders: 0, totalAttendees: 0 },
-      status: STATUS_TYPES.PUBLISHED,
+      status: EVENT_STATUS.DRAFT,
       bankDetails: {
         accountHolder: `${data.name} Committee`,
         accountNumber: '••••••••0000',
@@ -874,7 +912,7 @@ export const mockDb = {
       id: `ev-${Date.now()}`,
       festId,
       metrics: { ticketsSold: 0, capacity: data.capacity || 100, revenue: 0, ordersCount: 0, attendeesCount: 0 },
-      status: STATUS_TYPES.PUBLISHED,
+      status: EVENT_STATUS.DRAFT,
       ...data
     };
     childEventsState = [newEvent, ...childEventsState];

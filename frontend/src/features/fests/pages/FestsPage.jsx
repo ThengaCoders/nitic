@@ -4,7 +4,6 @@ import {
   Calendar, 
   Plus, 
   Clock, 
-  Building, 
   Layers, 
   ExternalLink, 
   Trash2, 
@@ -16,6 +15,7 @@ import {
 import { mockDb } from '../../../data/mockData';
 import { formatDateRange } from '../../../utils/formatDate';
 import { formatCurrency } from '../../../utils/formatCurrency';
+import { getFestStatus, sortFestsByStatusAndDate } from '../../../utils/statusUtils';
 import Button from '../../../components/ui/Button';
 import SearchInput from '../../../components/ui/SearchInput';
 import StatusBadge from '../../../components/ui/StatusBadge';
@@ -32,32 +32,28 @@ export default function FestsPage() {
     mockDb.getFests().filter(f => f.ownerId === currentUser?.id || !f.ownerId)
   );
   const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState('ALL'); // ALL, PUBLISHED, DRAFT, ARCHIVED
+  const [statusFilter, setStatusFilter] = useState('ALL'); // ALL, ONGOING, UPCOMING, EXPIRED
   
   // Create Fest Modal State
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [newFestData, setNewFestData] = useState({
     name: '',
     tagline: '',
-    college: 'National Institute of Technology Calicut',
     startDate: '',
-    endDate: '',
-    venue: '',
-    description: ''
+    endDate: ''
   });
 
   // Delete Fest Dialog State
   const [deleteFestId, setDeleteFestId] = useState(null);
 
-  const filteredFests = fests.filter((f) => {
+  const filteredFests = sortFestsByStatusAndDate(fests).filter((f) => {
     const matchesSearch =
       f.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (f.venue && f.venue.toLowerCase().includes(searchQuery.toLowerCase())) ||
-      (f.tagline && f.tagline.toLowerCase().includes(searchQuery.toLowerCase())) ||
-      (f.college && f.college.toLowerCase().includes(searchQuery.toLowerCase()));
+      (f.tagline && f.tagline.toLowerCase().includes(searchQuery.toLowerCase()));
 
+    const festStatus = getFestStatus(f);
     const matchesStatus =
-      statusFilter === 'ALL' || f.status.toUpperCase() === statusFilter.toUpperCase();
+      statusFilter === 'ALL' || festStatus.toUpperCase() === statusFilter.toUpperCase();
 
     return matchesSearch && matchesStatus;
   });
@@ -68,19 +64,15 @@ export default function FestsPage() {
 
     const created = mockDb.createFest({
       ...newFestData,
-      ownerId: currentUser?.id,
-      status: 'Published'
+      ownerId: currentUser?.id
     });
     setFests(mockDb.getFests().filter(f => f.ownerId === currentUser?.id || !f.ownerId));
     setCreateModalOpen(false);
     setNewFestData({
       name: '',
       tagline: '',
-      college: 'National Institute of Technology Calicut',
       startDate: '',
-      endDate: '',
-      venue: '',
-      description: ''
+      endDate: ''
     });
     navigate(`/app/fests/${created.id}/overview`);
   };
@@ -125,7 +117,7 @@ export default function FestsPage() {
           <SearchInput
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search fests by name, college, venue or tagline..."
+            placeholder="Search fests by name or tagline..."
           />
         </div>
 
@@ -133,9 +125,9 @@ export default function FestsPage() {
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
           {[
             { label: 'All', value: 'ALL' },
-            { label: 'Published', value: 'PUBLISHED' },
-            { label: 'Draft', value: 'DRAFT' },
-            { label: 'Archived', value: 'ARCHIVED' },
+            { label: 'Ongoing', value: 'ONGOING' },
+            { label: 'Upcoming', value: 'UPCOMING' },
+            { label: 'Expired', value: 'EXPIRED' },
           ].map((s) => (
             <button
               key={s.value}
@@ -166,6 +158,7 @@ export default function FestsPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {filteredFests.map((fest) => {
             const festOverviewUrl = `/app/fests/${fest.id}/overview`;
+            const festStatus = getFestStatus(fest);
 
             return (
               <div
@@ -176,7 +169,7 @@ export default function FestsPage() {
                 <div>
                   {/* Top Row: Status Badge & Dropdown Actions */}
                   <div className="flex items-center justify-between gap-2 mb-3">
-                    <StatusBadge status={fest.status} size="xs" />
+                    <StatusBadge status={festStatus} size="xs" />
                     
                     <div onClick={(e) => e.stopPropagation()}>
                       <Dropdown
@@ -213,18 +206,14 @@ export default function FestsPage() {
                     {fest.name}
                   </h3>
                   <p className="text-xs text-[#64748B] mt-1 line-clamp-2 leading-relaxed">
-                    {fest.description || fest.tagline}
+                    {fest.tagline}
                   </p>
 
-                  {/* Dates & Location */}
+                  {/* Dates */}
                   <div className="mt-3 space-y-1.5 text-xs text-[#64748B]">
                     <div className="flex items-center gap-1.5">
                       <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                       <span>{formatDateRange(fest.startDate, fest.endDate)}</span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <Building className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                      <span className="truncate max-w-[240px]">{fest.venue}</span>
                     </div>
                   </div>
                 </div>
@@ -287,28 +276,15 @@ export default function FestsPage() {
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-[#111827] mb-1">Tagline</label>
-              <input
-                type="text"
-                placeholder="e.g. Annual Cultural Festival of NITC"
-                value={newFestData.tagline}
-                onChange={(e) => setNewFestData({ ...newFestData, tagline: e.target.value })}
-                className="w-full px-3.5 py-2.5 text-sm bg-[#F8FAFC] border border-[#E5EAF1] rounded-xl focus:outline-none focus:border-[#2563EB] focus:bg-white"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-[#111827] mb-1">College / Organization *</label>
-              <input
-                type="text"
-                required
-                placeholder="e.g. National Institute of Technology Calicut"
-                value={newFestData.college}
-                onChange={(e) => setNewFestData({ ...newFestData, college: e.target.value })}
-                className="w-full px-3.5 py-2.5 text-sm bg-[#F8FAFC] border border-[#E5EAF1] rounded-xl focus:outline-none focus:border-[#2563EB] focus:bg-white"
-              />
-            </div>
+          <div>
+            <label className="block text-xs font-semibold text-[#111827] mb-1">Tagline</label>
+            <input
+              type="text"
+              placeholder="e.g. Annual Cultural Festival of NITC"
+              value={newFestData.tagline}
+              onChange={(e) => setNewFestData({ ...newFestData, tagline: e.target.value })}
+              className="w-full px-3.5 py-2.5 text-sm bg-[#F8FAFC] border border-[#E5EAF1] rounded-xl focus:outline-none focus:border-[#2563EB] focus:bg-white"
+            />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
@@ -330,28 +306,6 @@ export default function FestsPage() {
                 className="w-full px-3.5 py-2.5 text-sm bg-[#F8FAFC] border border-[#E5EAF1] rounded-xl focus:outline-none focus:border-[#2563EB] focus:bg-white"
               />
             </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-[#111827] mb-1">Campus Venue</label>
-            <input
-              type="text"
-              placeholder="e.g. NIT Calicut Campus & Open Air Theatre"
-              value={newFestData.venue}
-              onChange={(e) => setNewFestData({ ...newFestData, venue: e.target.value })}
-              className="w-full px-3.5 py-2.5 text-sm bg-[#F8FAFC] border border-[#E5EAF1] rounded-xl focus:outline-none focus:border-[#2563EB] focus:bg-white"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-[#111827] mb-1">Short Description</label>
-            <textarea
-              rows={2}
-              placeholder="Brief description of the fest..."
-              value={newFestData.description}
-              onChange={(e) => setNewFestData({ ...newFestData, description: e.target.value })}
-              className="w-full px-3.5 py-2.5 text-sm bg-[#F8FAFC] border border-[#E5EAF1] rounded-xl focus:outline-none focus:border-[#2563EB] focus:bg-white resize-none"
-            />
           </div>
 
           <div className="pt-3 flex justify-end gap-2 border-t border-[#E5EAF1]">

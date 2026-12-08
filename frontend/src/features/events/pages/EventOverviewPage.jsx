@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { mockDb } from '../../../data/mockData';
 import { formatCurrency } from '../../../utils/formatCurrency';
+import { getEventDisplayStatus } from '../../../utils/statusUtils';
 import StatCard from '../../../components/ui/StatCard';
 import StatusBadge from '../../../components/ui/StatusBadge';
 import Button from '../../../components/ui/Button';
@@ -38,7 +39,7 @@ export default function EventOverviewPage() {
               <span className="text-[11px] font-bold uppercase tracking-wider text-[#2563EB] bg-blue-50 px-2.5 py-0.5 rounded border border-blue-100">
                 {event?.club || 'Club Event'}
               </span>
-              <StatusBadge status={event?.status || 'Published'} />
+              <StatusBadge status={getEventDisplayStatus(event)} />
             </div>
             <h2 className="text-xl sm:text-2xl font-extrabold text-[#111827] tracking-tight">
               {event?.name || 'Event Overview'}
