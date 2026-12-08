@@ -103,7 +103,7 @@ export default function FestOverviewPage() {
           <StatCard
             label="Active Events"
             value={childEvents.length}
-            subtext="Clubs participating"
+            subtext="Sub-events in fest"
             icon={Calendar}
           />
         </div>
@@ -137,9 +137,6 @@ export default function FestOverviewPage() {
                   <div className="flex items-center gap-2">
                     <span className="text-sm font-bold text-[#111827] group-hover:text-[#2563EB] transition-colors">
                       {ev.name}
-                    </span>
-                    <span className="text-[10px] font-semibold bg-slate-100 text-[#64748B] px-1.5 py-0.5 rounded border border-slate-200">
-                      {ev.club || 'Club'}
                     </span>
                     <StatusBadge status={getEventDisplayStatus(ev)} size="xs" />
                   </div>

@@ -14,7 +14,8 @@ import {
   Edit,
   CheckCircle2,
   Lock,
-  Filter
+  Filter,
+  ClipboardList
 } from 'lucide-react';
 import { mockDb } from '../../../data/mockData';
 import { useAuth } from '../../../context/AuthContext';
@@ -27,6 +28,8 @@ import {
   toDateTimeLocalValue
 } from '../../../utils/statusUtils';
 import EventFormFields from '../../../components/events/EventFormFields';
+import RegistrationFormBuilder from '../../../components/events/RegistrationFormBuilder';
+import RegistrationFormViewerModal from '../../../components/events/RegistrationFormViewerModal';
 import {
   createDefaultEventFormData,
   prepareEventPayload
@@ -52,6 +55,7 @@ export default function FestEventsPage() {
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [deleteEventTarget, setDeleteEventTarget] = useState(null);
   const [editEventTarget, setEditEventTarget] = useState(null);
+  const [formViewerEvent, setFormViewerEvent] = useState(null);
 
   // New event form state
   const [formData, setFormData] = useState(() =>
@@ -81,6 +85,7 @@ export default function FestEventsPage() {
         registrationEndAt: toDateTimeLocalValue(event.registrationEndAt),
         status: normalizeEventStatus(event.status),
         description: event.description || '',
+        registrationFields: event.registrationFields || [],
       })
     );
   };
@@ -88,7 +93,6 @@ export default function FestEventsPage() {
   const filteredEvents = events.filter((e) => {
     const categoryLabel = getEventCategoryLabel(e.category);
     const matchesSearch = e.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (e.club && e.club.toLowerCase().includes(searchQuery.toLowerCase())) ||
       categoryLabel.toLowerCase().includes(searchQuery.toLowerCase()) ||
       (e.category && e.category.toLowerCase().includes(searchQuery.toLowerCase()));
     const displayStatus = getEventDisplayStatus(e);
@@ -170,7 +174,7 @@ export default function FestEventsPage() {
           <SearchInput
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search events by name, club (e.g. GPC, TECH), or category..."
+            placeholder="Search events by name or category..."
           />
         </div>
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
@@ -223,6 +227,11 @@ export default function FestEventsPage() {
 
             const dropdownItems = isEditor ? [
               {
+                label: 'View Registration Form',
+                icon: ClipboardList,
+                onClick: () => setFormViewerEvent(item)
+              },
+              {
                 label: 'Edit Event Details',
                 icon: Edit,
                 onClick: () => handleOpenEditModal(item)
@@ -239,6 +248,11 @@ export default function FestEventsPage() {
                 label: 'Manage Event Workspace',
                 icon: ExternalLink,
                 onClick: () => navigate(eventHref)
+              },
+              {
+                label: 'View Registration Form',
+                icon: ClipboardList,
+                onClick: () => setFormViewerEvent(item)
               },
               {
                 label: 'Manage Tickets',
@@ -270,10 +284,10 @@ export default function FestEventsPage() {
                 }`}
               >
                 <div>
-                  {/* Top line: Club/Category + Status Badge + Dropdown Actions */}
+                  {/* Top line: Category + Status Badge + Dropdown Actions */}
                   <div className="flex items-center justify-between gap-2 mb-3">
                     <span className="text-[11px] font-bold uppercase tracking-wider text-[#2563EB] bg-blue-50 px-2 py-0.5 rounded border border-blue-100">
-                      {item.club || getEventCategoryLabel(item.category)}
+                      {getEventCategoryLabel(item.category)}
                     </span>
                     
                     <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
@@ -324,10 +338,18 @@ export default function FestEventsPage() {
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between pt-1 border-t border-slate-50">
-                    <span className="text-xs text-slate-500 font-medium">
-                      {getEventCategoryLabel(item.category)}
-                    </span>
+                  <div className="flex items-center justify-between pt-2 border-t border-slate-50 gap-2">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setFormViewerEvent(item);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-slate-50 hover:bg-blue-50 text-[#64748B] hover:text-[#2563EB] border border-slate-200 hover:border-blue-200 transition-colors cursor-pointer"
+                    >
+                      <ClipboardList className="w-3 h-3" />
+                      <span>View Form ({2 + (item.registrationFields?.length || 0)})</span>
+                    </button>
                     
                     {isEditor ? (
                       <button
@@ -360,9 +382,15 @@ export default function FestEventsPage() {
         isOpen={createModalOpen}
         onClose={() => setCreateModalOpen(false)}
         title={`Create New Event in ${fest?.name || 'Fest'}`}
+        maxWidth="max-w-2xl"
       >
         <form onSubmit={handleCreateEvent} className="space-y-4 text-left">
           <EventFormFields formData={formData} onChange={setFormData} />
+
+          <RegistrationFormBuilder
+            fields={formData.registrationFields || []}
+            onChange={(registrationFields) => setFormData({ ...formData, registrationFields })}
+          />
 
           <div className="pt-4 flex items-center justify-end gap-2 border-t border-[#E5EAF1]">
             <Button variant="secondary" type="button" onClick={() => setCreateModalOpen(false)}>
@@ -404,6 +432,13 @@ export default function FestEventsPage() {
         message={`Are you sure you want to permanently delete "${deleteEventTarget?.name}"? All registered attendee tickets and configurations for this event will be removed.`}
         confirmText="Delete Event"
         danger
+      />
+
+      {/* Read-only Form Structure Viewer */}
+      <RegistrationFormViewerModal
+        isOpen={!!formViewerEvent}
+        onClose={() => setFormViewerEvent(null)}
+        event={formViewerEvent}
       />
     </div>
   );

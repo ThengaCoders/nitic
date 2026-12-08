@@ -61,6 +61,8 @@ model User {
   name          String
   email         String   @unique
   passwordHash  String?
+  organization  String?
+  phoneNumber   String?
 
   authAccounts  AuthAccount[]
   ownedFests    Fest[]       @relation("FestOwner")

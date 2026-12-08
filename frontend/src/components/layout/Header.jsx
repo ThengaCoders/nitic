@@ -59,7 +59,7 @@ export default function Header({ onOpenMobileMenu }) {
               <div className="px-4 py-2 border-b border-[#E5EAF1]">
                 <div className="text-xs font-bold text-[#111827]">{currentUser.name}</div>
                 <div className="text-[11px] text-[#64748B] truncate">{currentUser.email}</div>
-                <div className="text-[10px] text-slate-400 mt-0.5 truncate">{currentUser.college}</div>
+                <div className="text-[10px] text-slate-400 mt-0.5 truncate">{currentUser.organization || currentUser.college}</div>
               </div>
 
               <div className="p-1">

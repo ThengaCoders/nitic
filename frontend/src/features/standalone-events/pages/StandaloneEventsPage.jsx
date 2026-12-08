@@ -15,7 +15,8 @@ import {
   Clock,
   Building2,
   CheckCircle2,
-  AlertCircle
+  AlertCircle,
+  ClipboardList
 } from 'lucide-react';
 import { mockDb } from '../../../data/mockData';
 import { formatCurrency } from '../../../utils/formatCurrency';
@@ -23,6 +24,8 @@ import { formatDate } from '../../../utils/formatDate';
 import { EVENT_CATEGORY } from '../../../utils/constants';
 import { getEventCategoryLabel, getEventDisplayStatus, normalizeEventCategory } from '../../../utils/statusUtils';
 import EventFormFields from '../../../components/events/EventFormFields';
+import RegistrationFormBuilder from '../../../components/events/RegistrationFormBuilder';
+import RegistrationFormViewerModal from '../../../components/events/RegistrationFormViewerModal';
 import { createDefaultEventFormData, prepareEventPayload } from '../../../utils/eventFormUtils';
 import StatusBadge from '../../../components/ui/StatusBadge';
 import Button from '../../../components/ui/Button';
@@ -39,6 +42,7 @@ export default function StandaloneEventsPage() {
   const [categoryFilter, setCategoryFilter] = useState('ALL');
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [formViewerEvent, setFormViewerEvent] = useState(null);
 
   const [formData, setFormData] = useState(() =>
     createDefaultEventFormData({
@@ -193,6 +197,11 @@ export default function StandaloneEventsPage() {
                             onClick: () => navigate(eventHref)
                           },
                           {
+                            label: 'View Registration Form',
+                            icon: ClipboardList,
+                            onClick: () => setFormViewerEvent(item)
+                          },
+                          {
                             label: 'Manage Tickets',
                             icon: Ticket,
                             onClick: () => navigate(`/app/standalone-events/${item.id}/tickets`)
@@ -259,9 +268,9 @@ export default function StandaloneEventsPage() {
                     </div>
                   </div>
 
-                  {/* Bank Account Status Indicator */}
-                  <div className="flex items-center justify-between pt-1 border-t border-slate-50 text-xs">
-                    <div className="flex items-center gap-1.5">
+                  {/* Bank Account Status & Form Preview */}
+                  <div className="flex items-center justify-between pt-2 border-t border-slate-50 text-xs gap-2">
+                    <div className="flex items-center gap-1.5 flex-wrap">
                       {hasBankConfigured ? (
                         <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100">
                           <CheckCircle2 className="w-3 h-3 text-emerald-600" />
@@ -273,10 +282,22 @@ export default function StandaloneEventsPage() {
                           <span>Bank Setup Needed</span>
                         </span>
                       )}
+
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setFormViewerEvent(item);
+                        }}
+                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#64748B] hover:text-[#2563EB] bg-slate-50 hover:bg-blue-50 px-2 py-0.5 rounded border border-slate-200 hover:border-blue-200 transition-colors cursor-pointer"
+                      >
+                        <ClipboardList className="w-3 h-3" />
+                        <span>Form ({2 + (item.registrationFields?.length || 0)})</span>
+                      </button>
                     </div>
 
-                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#2563EB] group-hover:translate-x-0.5 transition-all">
-                      <span>Enter Workspace</span>
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#2563EB] group-hover:translate-x-0.5 transition-all shrink-0">
+                      <span>Enter</span>
                       <ArrowRight className="w-3.5 h-3.5" />
                     </span>
                   </div>
@@ -292,10 +313,16 @@ export default function StandaloneEventsPage() {
         isOpen={createModalOpen}
         onClose={() => setCreateModalOpen(false)}
         title="Create Standalone Event"
-        subtitle="Independent events possess their own tickets, orders, and bank payout settings."
+        description="Independent events possess their own tickets, orders, and bank payout settings."
+        maxWidth="max-w-2xl"
       >
         <form onSubmit={handleCreate} className="space-y-4 text-left">
           <EventFormFields formData={formData} onChange={setFormData} />
+
+          <RegistrationFormBuilder
+            fields={formData.registrationFields || []}
+            onChange={(registrationFields) => setFormData({ ...formData, registrationFields })}
+          />
 
           <div className="pt-3 border-t border-[#E5EAF1] flex items-center justify-end gap-2.5">
             <Button
@@ -321,6 +348,13 @@ export default function StandaloneEventsPage() {
         message="Are you sure you want to permanently delete this standalone event and all its tickets and orders?"
         confirmLabel="Yes, Delete Event"
         danger
+      />
+
+      {/* Read-only Form Structure Viewer */}
+      <RegistrationFormViewerModal
+        isOpen={!!formViewerEvent}
+        onClose={() => setFormViewerEvent(null)}
+        event={formViewerEvent}
       />
     </div>
   );

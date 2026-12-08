@@ -1,12 +1,12 @@
-import { EVENT_CATEGORY, EVENT_STATUS, PAYMENT_STATUS } from '../utils/constants';
+import { EVENT_CATEGORY, EVENT_STATUS, PAYMENT_STATUS, REGISTRATION_FIELD_TYPE } from '../utils/constants';
 
 export const INITIAL_USERS = [
   {
     id: 'user-admin-1',
     name: 'Rohan Sharma',
     email: 'rohan.admin@nitc.ac.in',
-    phone: '+91 98450 12345',
-    college: 'National Institute of Technology Calicut',
+    phoneNumber: '+91 98450 12345',
+    organization: 'National Institute of Technology Calicut',
     avatar: 'RS',
     editorFests: ['fest-dhanak-26']
   }
@@ -116,6 +116,44 @@ export const INITIAL_STANDALONE_EVENTS = [
     registrationEndAt: '2026-10-23T23:59:00+05:30',
     status: EVENT_STATUS.OPEN,
     ownerId: 'user-admin-1',
+    registrationFields: [
+      {
+        id: 'fld-ai-1',
+        name: 'College / Organization',
+        key: 'organization',
+        type: REGISTRATION_FIELD_TYPE.TEXT,
+        isRequired: true,
+        options: null,
+        displayOrder: 1
+      },
+      {
+        id: 'fld-ai-2',
+        name: 'Phone Number',
+        key: 'phoneNumber',
+        type: REGISTRATION_FIELD_TYPE.PHONE,
+        isRequired: true,
+        options: null,
+        displayOrder: 2
+      },
+      {
+        id: 'fld-ai-3',
+        name: 'Track Selection',
+        key: 'trackSelection',
+        type: REGISTRATION_FIELD_TYPE.MULTI_SELECT,
+        isRequired: true,
+        options: ['LLM Orchestration', 'Fine-Tuning', 'Agent Evaluation'],
+        displayOrder: 3
+      },
+      {
+        id: 'fld-ai-4',
+        name: 'GitHub / Portfolio URL',
+        key: 'portfolioUrl',
+        type: REGISTRATION_FIELD_TYPE.URL,
+        isRequired: false,
+        options: null,
+        displayOrder: 4
+      }
+    ],
     bankDetails: {
       accountHolder: 'AI Workshop Executive Committee',
       accountNumber: '••••••••3198',
@@ -142,6 +180,44 @@ export const INITIAL_STANDALONE_EVENTS = [
     registrationEndAt: '2027-02-18T23:59:00+05:30',
     status: EVENT_STATUS.OPEN,
     ownerId: 'user-admin-1',
+    registrationFields: [
+      {
+        id: 'fld-hack-1',
+        name: 'Team Name',
+        key: 'teamName',
+        type: REGISTRATION_FIELD_TYPE.TEXT,
+        isRequired: true,
+        options: null,
+        displayOrder: 1
+      },
+      {
+        id: 'fld-hack-2',
+        name: 'Team Size',
+        key: 'teamSize',
+        type: REGISTRATION_FIELD_TYPE.NUMBER,
+        isRequired: true,
+        options: null,
+        displayOrder: 2
+      },
+      {
+        id: 'fld-hack-3',
+        name: 'T-Shirt Size',
+        key: 'tShirtSize',
+        type: REGISTRATION_FIELD_TYPE.SELECT,
+        isRequired: true,
+        options: ['S', 'M', 'L', 'XL', 'XXL'],
+        displayOrder: 3
+      },
+      {
+        id: 'fld-hack-4',
+        name: 'Agree to Hackathon Code of Conduct',
+        key: 'agreeCodeOfConduct',
+        type: REGISTRATION_FIELD_TYPE.BOOLEAN,
+        isRequired: true,
+        options: null,
+        displayOrder: 4
+      }
+    ],
     bankDetails: {
       accountHolder: 'NITC Innovation Council Hack Account',
       accountNumber: '••••••••7725',
@@ -164,13 +240,33 @@ export const INITIAL_CHILD_EVENTS = [
     id: 'ev-ragam-pronight',
     festId: 'fest-ragam-27',
     name: 'Ragam 27 Pro-Night (Live Concert)',
-    club: 'GPC',
+    category: EVENT_CATEGORY.OTHERS,
     date: '2026-10-16',
     time: '07:00 PM',
     venue: 'Main Arena Stage',
     description: 'Headline live artist concert featuring leading national artists, stadium sound, and vibrant lighting.',
     registrationStartAt: '2026-09-20T09:00:00+05:30',
     status: EVENT_STATUS.COMPLETED,
+    registrationFields: [
+      {
+        id: 'fld-pro-1',
+        name: 'Phone Number',
+        key: 'phoneNumber',
+        type: REGISTRATION_FIELD_TYPE.PHONE,
+        isRequired: true,
+        options: null,
+        displayOrder: 1
+      },
+      {
+        id: 'fld-pro-2',
+        name: 'College ID / Roll Number',
+        key: 'collegeId',
+        type: REGISTRATION_FIELD_TYPE.TEXT,
+        isRequired: false,
+        options: null,
+        displayOrder: 2
+      }
+    ],
     metrics: {
       ticketsSold: 1560,
       capacity: 1600,
@@ -183,13 +279,33 @@ export const INITIAL_CHILD_EVENTS = [
     id: 'ev-ragam-battlebands',
     festId: 'fest-ragam-27',
     name: 'Battle of the Bands',
-    club: 'GPC',
+    category: EVENT_CATEGORY.OTHERS,
     date: '2026-10-15',
     time: '05:00 PM',
     venue: 'Open Air Theatre',
     description: 'Premier national rock band competition with collegiate and independent bands competing live.',
     registrationStartAt: '2026-09-20T09:00:00+05:30',
     status: EVENT_STATUS.OPEN,
+    registrationFields: [
+      {
+        id: 'fld-bob-1',
+        name: 'Band Name',
+        key: 'bandName',
+        type: REGISTRATION_FIELD_TYPE.TEXT,
+        isRequired: true,
+        options: null,
+        displayOrder: 1
+      },
+      {
+        id: 'fld-bob-2',
+        name: 'Demo Track URL',
+        key: 'demoTrackUrl',
+        type: REGISTRATION_FIELD_TYPE.URL,
+        isRequired: true,
+        options: null,
+        displayOrder: 2
+      }
+    ],
     metrics: {
       ticketsSold: 320,
       capacity: 350,
@@ -202,13 +318,24 @@ export const INITIAL_CHILD_EVENTS = [
     id: 'ev-ragam-couture',
     festId: 'fest-ragam-27',
     name: 'Kalakriti Choreonite',
-    club: 'GPC',
+    category: EVENT_CATEGORY.OTHERS,
     date: '2026-10-14',
     time: '06:00 PM',
     venue: 'Main Arena Stage',
     description: 'Inter-college collegiate dance competition showcasing high-energy western and fusion choreography.',
     registrationStartAt: '2026-09-20T09:00:00+05:30',
     status: EVENT_STATUS.CLOSED,
+    registrationFields: [
+      {
+        id: 'fld-cho-1',
+        name: 'College / Organization',
+        key: 'organization',
+        type: REGISTRATION_FIELD_TYPE.TEXT,
+        isRequired: true,
+        options: null,
+        displayOrder: 1
+      }
+    ],
     metrics: {
       ticketsSold: 330,
       capacity: 400,
@@ -221,13 +348,33 @@ export const INITIAL_CHILD_EVENTS = [
     id: 'ev-ragam-gaming',
     festId: 'fest-ragam-27',
     name: 'Apex Esports Arena',
-    club: 'TECH',
+    category: EVENT_CATEGORY.OTHERS,
     date: '2026-10-15',
     time: '10:00 AM',
     venue: 'Student Activity Center',
     description: 'Competitive Valorant, FIFA, and BGMI multi-day campus gaming tournament.',
     registrationStartAt: '2026-09-25T10:00:00+05:30',
     status: EVENT_STATUS.OPEN,
+    registrationFields: [
+      {
+        id: 'fld-esp-1',
+        name: 'In-Game Username',
+        key: 'inGameUsername',
+        type: REGISTRATION_FIELD_TYPE.TEXT,
+        isRequired: true,
+        options: null,
+        displayOrder: 1
+      },
+      {
+        id: 'fld-esp-2',
+        name: 'Game Title',
+        key: 'gameTitle',
+        type: REGISTRATION_FIELD_TYPE.SELECT,
+        isRequired: true,
+        options: ['Valorant', 'FIFA', 'BGMI'],
+        displayOrder: 2
+      }
+    ],
     metrics: {
       ticketsSold: 180,
       capacity: 200,
@@ -242,13 +389,24 @@ export const INITIAL_CHILD_EVENTS = [
     id: 'ev-tathva-robowars',
     festId: 'fest-tathva-26',
     name: 'RoboWars National Championship',
-    club: 'TECH',
+    category: EVENT_CATEGORY.OTHERS,
     date: '2026-11-07',
     time: '11:00 AM',
     venue: 'Outdoor Combat Arena',
     description: 'Fierce combat robotics duel featuring 15kg and 30kg remote-controlled machines in a steel cage.',
     registrationStartAt: '2026-10-15T09:00:00+05:30',
     status: EVENT_STATUS.OPEN,
+    registrationFields: [
+      {
+        id: 'fld-robo-1',
+        name: 'Weight Category',
+        key: 'weightCategory',
+        type: REGISTRATION_FIELD_TYPE.SELECT,
+        isRequired: true,
+        options: ['15 kg', '30 kg'],
+        displayOrder: 1
+      }
+    ],
     metrics: {
       ticketsSold: 60,
       capacity: 64,
@@ -261,13 +419,33 @@ export const INITIAL_CHILD_EVENTS = [
     id: 'ev-tathva-hackathon',
     festId: 'fest-tathva-26',
     name: '36-Hour Hackathon 3.0',
-    club: 'CSI',
+    category: EVENT_CATEGORY.HACKATHONS,
     date: '2026-11-08',
     time: '09:00 AM',
     venue: 'Software Engineering Labs',
     description: 'Non-stop software hackathon across Web3, FinTech, and Generative AI problem statements.',
     registrationStartAt: '2027-01-10T09:00:00+05:30',
     status: EVENT_STATUS.OPEN,
+    registrationFields: [
+      {
+        id: 'fld-thack-1',
+        name: 'Team Name',
+        key: 'teamName',
+        type: REGISTRATION_FIELD_TYPE.TEXT,
+        isRequired: true,
+        options: null,
+        displayOrder: 1
+      },
+      {
+        id: 'fld-thack-2',
+        name: 'Problem Tracks',
+        key: 'problemTracks',
+        type: REGISTRATION_FIELD_TYPE.MULTI_SELECT,
+        isRequired: true,
+        options: ['Web3', 'FinTech', 'Generative AI'],
+        displayOrder: 2
+      }
+    ],
     metrics: {
       ticketsSold: 240,
       capacity: 250,
@@ -280,13 +458,24 @@ export const INITIAL_CHILD_EVENTS = [
     id: 'ev-tathva-evworkshop',
     festId: 'fest-tathva-26',
     name: 'EV Powertrain & Battery Tech Workshop',
-    club: 'SAE',
+    category: EVENT_CATEGORY.WORKSHOPS,
     date: '2026-11-06',
     time: '10:00 AM',
     venue: 'Mechanical Seminar Hall',
     description: 'Certified hands-on workshop on electric motor drives, BMS integration, and battery thermal modeling.',
     registrationStartAt: '2026-10-10T09:00:00+05:30',
     status: EVENT_STATUS.COMPLETED,
+    registrationFields: [
+      {
+        id: 'fld-ev-1',
+        name: 'Department / Branch',
+        key: 'department',
+        type: REGISTRATION_FIELD_TYPE.TEXT,
+        isRequired: true,
+        options: null,
+        displayOrder: 1
+      }
+    ],
     metrics: {
       ticketsSold: 170,
       capacity: 180,
@@ -301,13 +490,14 @@ export const INITIAL_CHILD_EVENTS = [
     id: 'ev-conclave-keynote',
     festId: 'fest-techfest-26',
     name: 'DeepTech Innovation Keynote',
-    club: 'IEDC',
+    category: EVENT_CATEGORY.OTHERS,
     date: '2027-02-13',
     time: '02:00 PM',
     venue: 'Auditorium Main',
     description: 'Keynote panels with deep-tech founders and university research incubators.',
     registrationStartAt: '2027-01-20T09:00:00+05:30',
     status: EVENT_STATUS.DRAFT,
+    registrationFields: [],
     metrics: {
       ticketsSold: 0,
       capacity: 300,
@@ -320,8 +510,7 @@ export const INITIAL_CHILD_EVENTS = [
     id: 'ev-dhanak-choreo',
     festId: 'fest-dhanak-26',
     name: 'ChoreoNight National Dance Championship',
-    club: 'IIST Dance Society',
-    category: 'Cultural',
+    category: EVENT_CATEGORY.OTHERS,
     date: '2026-11-21',
     time: '06:30 PM',
     venue: 'Valiamala Open Air Amphitheatre',
@@ -330,6 +519,17 @@ export const INITIAL_CHILD_EVENTS = [
     registrationStartAt: '2026-10-20T09:00:00+05:30',
     status: EVENT_STATUS.OPEN,
     description: 'Premier national inter-college Western and Eastern group choreography competition.',
+    registrationFields: [
+      {
+        id: 'fld-dhanak-1',
+        name: 'Team Captain Phone',
+        key: 'captainPhone',
+        type: REGISTRATION_FIELD_TYPE.PHONE,
+        isRequired: true,
+        options: null,
+        displayOrder: 1
+      }
+    ],
     metrics: {
       ticketsSold: 280,
       capacity: 350,
@@ -342,8 +542,7 @@ export const INITIAL_CHILD_EVENTS = [
     id: 'ev-dhanak-astro',
     festId: 'fest-dhanak-26',
     name: 'Inter-College Space & Astronomy Hack',
-    club: 'Astronomy & Physics Club',
-    category: 'Technical',
+    category: EVENT_CATEGORY.HACKATHONS,
     date: '2026-11-22',
     time: '10:00 AM',
     venue: 'Space Tech Complex Auditorium',
@@ -352,6 +551,26 @@ export const INITIAL_CHILD_EVENTS = [
     registrationStartAt: '2027-01-25T10:00:00+05:30',
     status: EVENT_STATUS.OPEN,
     description: 'Solve real orbital mechanics and satellite telemetry case studies with ISRO scientists.',
+    registrationFields: [
+      {
+        id: 'fld-astro-1',
+        name: 'College / Organization',
+        key: 'organization',
+        type: REGISTRATION_FIELD_TYPE.TEXT,
+        isRequired: true,
+        options: null,
+        displayOrder: 1
+      },
+      {
+        id: 'fld-astro-2',
+        name: 'LinkedIn Profile URL',
+        key: 'linkedinUrl',
+        type: REGISTRATION_FIELD_TYPE.URL,
+        isRequired: false,
+        options: null,
+        displayOrder: 2
+      }
+    ],
     metrics: {
       ticketsSold: 120,
       capacity: 150,
@@ -774,19 +993,26 @@ if (!childEventsState.find((e) => e.festId === 'fest-dhanak-26')) {
   setStored(STORAGE_KEYS.CHILD_EVENTS, childEventsState);
 }
 
-// Backfill category/registrationStartAt/registrationEndAt/status on stale localStorage snapshots for seeded events
+// Backfill category/registrationStartAt/registrationEndAt/registrationFields/status on stale localStorage snapshots for seeded events
 const initialStandaloneById = new Map(INITIAL_STANDALONE_EVENTS.map((e) => [e.id, e]));
 let standaloneMigrated = false;
 standaloneEventsState = standaloneEventsState.map((e) => {
   const initial = initialStandaloneById.get(e.id);
-  if (initial && (e.registrationStartAt === undefined || e.category === undefined || e.registrationEndAt === undefined)) {
+  if (
+    initial &&
+    (e.registrationStartAt === undefined ||
+      e.category === undefined ||
+      e.registrationEndAt === undefined ||
+      e.registrationFields === undefined)
+  ) {
     standaloneMigrated = true;
     return {
       ...e,
       category: e.category ?? initial.category,
       registrationStartAt: e.registrationStartAt ?? initial.registrationStartAt,
       registrationEndAt: e.registrationEndAt ?? initial.registrationEndAt,
-      status: e.status ?? initial.status
+      status: e.status ?? initial.status,
+      registrationFields: e.registrationFields ?? initial.registrationFields
     };
   }
   return e;
@@ -799,9 +1025,23 @@ const initialChildById = new Map(INITIAL_CHILD_EVENTS.map((e) => [e.id, e]));
 let childMigrated = false;
 childEventsState = childEventsState.map((e) => {
   const initial = initialChildById.get(e.id);
-  if (initial && e.registrationStartAt === undefined) {
+  if (
+    (initial &&
+      (e.registrationStartAt === undefined ||
+        e.registrationFields === undefined ||
+        e.category === undefined)) ||
+    'club' in e
+  ) {
     childMigrated = true;
-    return { ...e, registrationStartAt: initial.registrationStartAt, status: initial.status };
+    const rest = { ...e };
+    delete rest.club;
+    return {
+      ...rest,
+      category: rest.category && initial?.category ? initial.category : rest.category ?? initial?.category,
+      registrationStartAt: rest.registrationStartAt ?? initial?.registrationStartAt,
+      status: rest.status ?? initial?.status,
+      registrationFields: rest.registrationFields ?? initial?.registrationFields ?? []
+    };
   }
   return e;
 });

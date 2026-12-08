@@ -20,6 +20,7 @@ import { formatDateRange, formatDate } from '../../../utils/formatDate';
 import { formatCurrency } from '../../../utils/formatCurrency';
 import { getEventDisplayStatus, getFestStatus, sortFestsByStatusAndDate } from '../../../utils/statusUtils';
 import EventFormFields from '../../../components/events/EventFormFields';
+import RegistrationFormBuilder from '../../../components/events/RegistrationFormBuilder';
 import { createDefaultEventFormData, prepareEventPayload } from '../../../utils/eventFormUtils';
 import Button from '../../../components/ui/Button';
 import StatusBadge from '../../../components/ui/StatusBadge';
@@ -90,7 +91,7 @@ export default function DashboardPage() {
           <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-blue-50 text-[#2563EB] text-xs font-semibold">
             <span>NITIC Workspace</span>
             <span className="text-slate-300">•</span>
-            <span>{currentUser.college}</span>
+            <span>{currentUser.organization || currentUser.college}</span>
           </div>
           <h2 className="text-2xl sm:text-3xl font-extrabold text-[#111827] tracking-tight">
             Welcome back, {currentUser.name.split(' ')[0]}
@@ -328,9 +329,17 @@ export default function DashboardPage() {
         onClose={() => setCreateStandaloneModalOpen(false)}
         title="Create Standalone Event"
         description="Independent events possess their own tickets, orders, and dedicated bank account configuration."
+        maxWidth="max-w-2xl"
       >
         <form onSubmit={handleCreateStandalone} className="space-y-4">
           <EventFormFields formData={newStandaloneData} onChange={setNewStandaloneData} />
+
+          <RegistrationFormBuilder
+            fields={newStandaloneData.registrationFields || []}
+            onChange={(registrationFields) =>
+              setNewStandaloneData({ ...newStandaloneData, registrationFields })
+            }
+          />
 
           <div className="pt-3 flex justify-end gap-2 border-t border-[#E5EAF1]">
             <Button variant="secondary" onClick={() => setCreateStandaloneModalOpen(false)}>

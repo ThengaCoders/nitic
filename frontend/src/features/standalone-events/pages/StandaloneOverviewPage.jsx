@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { 
   Calendar, 
@@ -9,18 +10,21 @@ import {
   Settings,
   Building2,
   ChevronRight,
-  Clock
+  Clock,
+  ClipboardList
 } from 'lucide-react';
 import { mockDb } from '../../../data/mockData';
 import { formatCurrency } from '../../../utils/formatCurrency';
 import { formatDate } from '../../../utils/formatDate';
 import { getEventCategoryLabel, getEventDisplayStatus } from '../../../utils/statusUtils';
+import RegistrationFormViewerModal from '../../../components/events/RegistrationFormViewerModal';
 import StatCard from '../../../components/ui/StatCard';
 import StatusBadge from '../../../components/ui/StatusBadge';
 import Button from '../../../components/ui/Button';
 
 export default function StandaloneOverviewPage() {
   const { eventId } = useParams();
+  const [formViewerOpen, setFormViewerOpen] = useState(false);
   const event = mockDb.getStandaloneEventById(eventId);
   const tickets = mockDb.getTicketsByEventId(eventId);
   const orders = mockDb.getOrdersByEventId(eventId);
@@ -63,7 +67,15 @@ export default function StandaloneOverviewPage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Button
+              type="button"
+              variant="secondary"
+              icon={ClipboardList}
+              onClick={() => setFormViewerOpen(true)}
+            >
+              View Form ({2 + (event?.registrationFields?.length || 0)})
+            </Button>
             <Link to={`/app/standalone-events/${eventId}/settings`}>
               <Button variant="secondary" icon={Settings}>
                 Event Settings & Bank
@@ -166,6 +178,12 @@ export default function StandaloneOverviewPage() {
           </div>
         </Link>
       </div>
+
+      <RegistrationFormViewerModal
+        isOpen={formViewerOpen}
+        onClose={() => setFormViewerOpen(false)}
+        event={event}
+      />
     </div>
   );
 }

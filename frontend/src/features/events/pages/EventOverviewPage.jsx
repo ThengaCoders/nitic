@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { 
   Calendar, 
@@ -12,17 +12,20 @@ import {
   ExternalLink,
   Info,
   Building2,
-  ChevronRight
+  ChevronRight,
+  ClipboardList
 } from 'lucide-react';
 import { mockDb } from '../../../data/mockData';
 import { formatCurrency } from '../../../utils/formatCurrency';
-import { getEventDisplayStatus } from '../../../utils/statusUtils';
+import { getEventCategoryLabel, getEventDisplayStatus } from '../../../utils/statusUtils';
+import RegistrationFormViewerModal from '../../../components/events/RegistrationFormViewerModal';
 import StatCard from '../../../components/ui/StatCard';
 import StatusBadge from '../../../components/ui/StatusBadge';
 import Button from '../../../components/ui/Button';
 
 export default function EventOverviewPage() {
   const { festId, eventId } = useParams();
+  const [formViewerOpen, setFormViewerOpen] = useState(false);
   const fest = mockDb.getFestById(festId);
   const event = mockDb.getChildEventById(eventId);
   const tickets = mockDb.getTicketsByEventId(eventId);
@@ -37,7 +40,7 @@ export default function EventOverviewPage() {
           <div>
             <div className="flex items-center gap-2 mb-1.5">
               <span className="text-[11px] font-bold uppercase tracking-wider text-[#2563EB] bg-blue-50 px-2.5 py-0.5 rounded border border-blue-100">
-                {event?.club || 'Club Event'}
+                {getEventCategoryLabel(event?.category)}
               </span>
               <StatusBadge status={getEventDisplayStatus(event)} />
             </div>
@@ -59,7 +62,15 @@ export default function EventOverviewPage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Button
+              type="button"
+              variant="secondary"
+              icon={ClipboardList}
+              onClick={() => setFormViewerOpen(true)}
+            >
+              View Form ({2 + (event?.registrationFields?.length || 0)})
+            </Button>
             <Link to={`/app/fests/${festId}/events`}>
               <Button variant="secondary">
                 Back to Fest Events
@@ -170,6 +181,12 @@ export default function EventOverviewPage() {
           </div>
         </Link>
       </div>
+
+      <RegistrationFormViewerModal
+        isOpen={formViewerOpen}
+        onClose={() => setFormViewerOpen(false)}
+        event={event}
+      />
     </div>
   );
 }

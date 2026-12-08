@@ -23,8 +23,8 @@ export default function AccountSettingsPage() {
   const [formData, setFormData] = useState({
     name: currentUser.name,
     email: currentUser.email,
-    college: currentUser.college || 'National Institute of Technology Calicut',
-    phone: currentUser.phone || '+91 98450 12345',
+    organization: currentUser.organization || currentUser.college || 'National Institute of Technology Calicut',
+    phoneNumber: currentUser.phoneNumber || currentUser.phone || '+91 98450 12345',
   });
 
   const [savedSuccess, setSavedSuccess] = useState(false);
@@ -126,20 +126,20 @@ export default function AccountSettingsPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-[#111827] mb-1">College / University</label>
+              <label className="block text-xs font-semibold text-[#111827] mb-1">Organization / Institution</label>
               <input
                 type="text"
-                value={formData.college}
-                onChange={(e) => setFormData({ ...formData, college: e.target.value })}
+                value={formData.organization}
+                onChange={(e) => setFormData({ ...formData, organization: e.target.value })}
                 className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#E5EAF1] rounded-xl focus:ring-2 focus:ring-[#2563EB] focus:outline-none"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#111827] mb-1">Contact Phone</label>
+              <label className="block text-xs font-semibold text-[#111827] mb-1">Phone Number</label>
               <input
                 type="text"
-                value={formData.phone}
-                onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                value={formData.phoneNumber}
+                onChange={(e) => setFormData({ ...formData, phoneNumber: e.target.value })}
                 className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#E5EAF1] rounded-xl focus:ring-2 focus:ring-[#2563EB] focus:outline-none"
               />
             </div>

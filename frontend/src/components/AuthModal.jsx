@@ -11,8 +11,8 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }) {
   const [formData, setFormData] = useState({
     name: '',
     email: '',
-    phone: '',
-    college: ''
+    phoneNumber: '',
+    organization: ''
   });
 
   if (initialMode !== prevInitialMode || isOpen !== prevIsOpen) {
@@ -81,7 +81,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }) {
             <p className="text-sm text-[#64748B] max-w-sm mx-auto">
               {mode === 'login'
                 ? 'Sign in session ready. You are entering the NITIC organizer control panel.'
-                : `Your NITIC organizer workspace for ${formData.college || 'your institution'} is ready.`}
+                : `Your NITIC organizer workspace for ${formData.organization || 'your organization'} is ready.`}
             </p>
             <div className="p-3 bg-blue-50 rounded-xl text-xs font-mono text-[#2563EB] border border-blue-200">
               Ready to create tickets & manage attendees.
@@ -156,7 +156,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }) {
 
                   <div>
                     <label className="block text-xs font-semibold text-[#111827] mb-1">
-                      College / Institution
+                      Organization / Institution
                     </label>
                     <div className="relative">
                       <Building2 className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
@@ -164,8 +164,8 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }) {
                         type="text"
                         required
                         placeholder="e.g. NIT Calicut"
-                        value={formData.college}
-                        onChange={(e) => setFormData({ ...formData, college: e.target.value })}
+                        value={formData.organization}
+                        onChange={(e) => setFormData({ ...formData, organization: e.target.value })}
                         className="w-full pl-9 pr-3 py-2.5 bg-[#F8FAFC] border border-[#E5EAF1] rounded-xl text-sm focus:outline-none focus:border-[#2563EB] focus:bg-white"
                       />
                     </div>
@@ -181,8 +181,8 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }) {
                         type="tel"
                         required
                         placeholder="+91 98450 12345"
-                        value={formData.phone}
-                        onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                        value={formData.phoneNumber}
+                        onChange={(e) => setFormData({ ...formData, phoneNumber: e.target.value })}
                         className="w-full pl-9 pr-3 py-2.5 bg-[#F8FAFC] border border-[#E5EAF1] rounded-xl text-sm focus:outline-none focus:border-[#2563EB] focus:bg-white"
                       />
                     </div>
