@@ -1,271 +1,230 @@
+const crypto = require('crypto');
+const prisma = require('../db/prisma');
+const GRACE_MS = 5 * 60 * 1000; //buffer time
 const { EventStatus, RegistrationStatus } = require('../constants/enums');
 
+// ID columns are UUIDs. Prisma throws if it gets anything else,
+// Format first checked and bad ID treated as "not found".
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// Errors with a `code` let the controller turn them into proper HTTP statuses.
+function serviceError(code, message) {
+  const err = new Error(message);
+  err.code = code;
+  return err;
+}
+
+// A seat is taken if the registration is CONFIRMED, or PENDING with a hold that
+// hasn't expired. `client` is either `prisma` or a transaction (`tx`).
+function countHeldSeats(client, eventId, excludeRegistrationId) {
+  return client.registration.count({
+    where: {
+      eventId,
+      ...(excludeRegistrationId && { id: { not: excludeRegistrationId } }),
+      OR: [
+        { status: RegistrationStatus.CONFIRMED },
+        { status: RegistrationStatus.PENDING, expiresAt: { gt: new Date(Date.now() - GRACE_MS) } },
+      ],
+    },
+  });
+}
+
 /**
- * =============================================================================
- * SERVICE REQUIREMENT: getPublicEvent(eventId)
- * =============================================================================
- * 
- * REQUIREMENTS FOR SERVICE LAYER IMPLEMENTATION:
- * 1. Database Query:
- *    - Query the `Event` table matching `id = eventId`.
- * 2. Capacity & Aggregation:
- *    - Query or aggregate the count of existing confirmed and pending registrations
- *      for this event (`currentRegistrationsCount`) so the controller can enforce capacity limits
- * 3. Validation:
- *    - Return `null` if no event matches `eventId`.
- * 4. Return Object Structure:
- *    - Must return an object with:
- *      {
- *        id: string,
- *        name: string,
- *        description: string,
- *        venue: string,
- *        startTime: Date | string,
- *        endTime: Date | string,
- *        registrationStartAt: Date | string | null,
- *        registrationEndAt: Date | string | null,
- *        capacity: number | null,
- *        registrationFee: number,
- *        status: 'DRAFT' | 'OPEN' | 'CLOSED' | 'COMPLETED' | 'CANCELLED',
- *        currentRegistrationsCount: number
- *      }
- * 5. Error Handling:
- *    - Any database connectivity errors should be thrown or passed to error handlers.
+ * Returns the event plus currentRegistrationsCount (taken seats), or null.
  */
 async function getPublicEvent(eventId) {
-  // TODO: [COLLEAGUE IMPLEMENTATION] Replace placeholder with actual database query via Prisma ORM
+  if (!UUID_RE.test(eventId)) return null;
 
-  // Placeholder stub for testing & controller coordination:
-  const isPaid = eventId && eventId.includes('paid');
-  const isClosed = eventId && eventId.includes('closed');
-  const isFull = eventId && eventId.includes('full');
+  const event = await prisma.event.findUnique({ where: { id: eventId } });
+  if (!event) return null;
+
+  const currentRegistrationsCount = await countHeldSeats(prisma, eventId);
 
   return {
-    id: eventId,
-    name: "Tech Summit 2026",
-    description: "Annual Engineering Conference",
-    venue: "Main Auditorium",
-    startTime: new Date(Date.now() + 86400000).toISOString(),
-    endTime: new Date(Date.now() + 172800000).toISOString(),
-    registrationStartAt: new Date(Date.now() - 86400000).toISOString(),
-    registrationEndAt: new Date(Date.now() + 86400000).toISOString(),
-    capacity: isFull ? 50 : 500,
-    registrationFee: isPaid ? 75 : 0,
-    status: isClosed ? EventStatus.CLOSED : EventStatus.OPEN,
-    currentRegistrationsCount: isFull ? 50 : 42
+    id: event.id,
+    name: event.name,
+    description: event.description,
+    venue: event.venue,
+    startTime: event.startTime,
+    endTime: event.endTime,
+    registrationStartAt: event.registrationStartAt,
+    registrationEndAt: event.registrationEndAt,
+    capacity: event.capacity,
+    registrationFee: Number(event.registrationFee), // Prisma returns a Decimal
+    status: event.status,
+    holdMinutes: event.holdMinutes,
+    currentRegistrationsCount,
   };
 }
 
 /**
- * =============================================================================
- * SERVICE REQUIREMENT: getRegistrationFields(eventId)
- * =============================================================================
- * 
- * REQUIREMENTS FOR SERVICE LAYER IMPLEMENTATION:
- * 1. Database Query:
- *    - Query the `RegistrationField` table matching `eventId = eventId`.
- * 2. Ordering:
- *    - Order the records by `displayOrder` in ascending order (`ASC`).
- * 3. Return Object Structure:
- *    - Return an array of field objects:
- *      [
- *        {
- *          id: string,
- *          eventId: string,
- *          name: string,
- *          key: string,
- *          type: 'TEXT' | 'NUMBER' | 'EMAIL' | 'PHONE' | 'URL' | 'DATE' | 'BOOLEAN' | 'SELECT' | 'MULTI_SELECT',
- *          isRequired: boolean,
- *          options: Array<string | { label: string, value: string }> | null,
- *          displayOrder: number
- *        }
- *      ]
- *    - If no fields are configured for the event, return an empty array `[]`.
- * 4. Error Handling:
- *    - Handle database errors gracefully and propagate to the caller.
+ * Returns the event's form fields ordered by displayOrder ([] if none).
  */
 async function getRegistrationFields(eventId) {
-  // TODO: [COLLEAGUE IMPLEMENTATION] Replace placeholder with actual database query via Prisma ORM
+  if (!UUID_RE.test(eventId)) return [];
 
-  // Placeholder stub returning sample fields matching all RegistrationFieldTypes:
-  return [
-    {
-      id: "fld-1",
-      eventId,
-      name: "College / Organization",
-      key: "college",
-      type: "TEXT",
-      isRequired: true,
-      options: null,
-      displayOrder: 1
-    },
-    {
-      id: "fld-2",
-      eventId,
-      name: "Contact Phone Number",
-      key: "phoneNumber",
-      type: "PHONE",
-      isRequired: true,
-      options: null,
-      displayOrder: 2
-    },
-    {
-      id: "fld-3",
-      eventId,
-      name: "T-Shirt Size",
-      key: "tShirtSize",
-      type: "SELECT",
-      isRequired: false,
-      options: ["S", "M", "L", "XL", "XXL"],
-      displayOrder: 3
-    },
-    {
-      id: "fld-4",
-      eventId,
-      name: "Workshops of Interest",
-      key: "workshops",
-      type: "MULTI_SELECT",
-      isRequired: false,
-      options: ["AI & ML", "Cloud Architecture", "Cybersecurity", "Web3"],
-      displayOrder: 4
-    },
-    {
-      id: "fld-5",
-      eventId,
-      name: "LinkedIn Profile URL",
-      key: "linkedinUrl",
-      type: "URL",
-      isRequired: false,
-      options: null,
-      displayOrder: 5
-    },
-    {
-      id: "fld-6",
-      eventId,
-      name: "Years of Experience",
-      key: "experienceYears",
-      type: "NUMBER",
-      isRequired: false,
-      options: null,
-      displayOrder: 6
-    },
-    {
-      id: "fld-7",
-      eventId,
-      name: "Date of Birth",
-      key: "dob",
-      type: "DATE",
-      isRequired: false,
-      options: null,
-      displayOrder: 7
-    },
-    {
-      id: "fld-8",
-      eventId,
-      name: "Agree to Code of Conduct",
-      key: "agreeTerms",
-      type: "BOOLEAN",
-      isRequired: true,
-      options: null,
-      displayOrder: 8
-    }
-  ];
+  return prisma.registrationField.findMany({
+    where: { eventId },
+    orderBy: { displayOrder: 'asc' },
+  });
 }
 
 /**
- * =============================================================================
- * SERVICE REQUIREMENT: createRegistration(eventId, data)
- * =============================================================================
- * 
- * REQUIREMENTS FOR SERVICE LAYER IMPLEMENTATION:
- * 1. Transaction Management:
- *    - Must execute within an atomic DB transaction (e.g. `prisma.$transaction`).
- * 2. Registration Creation:
- *    - Insert new record in `Registration` table
- * 3. RegistrationFieldValues Persistence:
- *    - For each item in `data.fieldValues` ({ fieldId, value }):
- *      - Insert into `RegistrationFieldValue` table:
- * 4. Return Object Structure:
- *    - Return the created registration record:
- *      {
- *        id: string,
- *        participantId: string,
- *        eventId: string,
- *        status: 'PENDING' | 'CONFIRMED',
- *        registeredAt: string | Date,
- *        participant: {
- *          id: string,
- *          name: string,
- *          email: string
- *        }
- *      }
- * 5. Rollback & Errors:
- *    - If any step fails, roll back the transaction and throw an error.
+ * Creates (or revives) a registration. Throws errors with these codes:
+ * EVENT_NOT_FOUND, REGISTRATION_CLOSED, ALREADY_REGISTERED,
+ * REGISTRATION_REJECTED, EVENT_FULL.
  */
 async function createRegistration(eventId, data) {
-  // TODO: [COLLEAGUE IMPLEMENTATION] Replace placeholder with transactional Prisma implementation
+  if (!UUID_RE.test(eventId)) {
+    throw serviceError('EVENT_NOT_FOUND', 'Event not found.');
+  }
 
-  // Placeholder stub returning created registration details:
-  const registrationId = `reg_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-  return {
-    id: registrationId,
-    participantId: `part_${Date.now()}`,
-    eventId,
-    status: data.initialStatus || RegistrationStatus.CONFIRMED,
-    registeredAt: new Date().toISOString(),
-    participant: {
-      id: `part_${Date.now()}`,
-      name: data.participant.name,
-      email: data.participant.email
-    }
-  };
+  const { participant: input, fieldValues = [], initialStatus } = data;
+  const newStatus = initialStatus || RegistrationStatus.CONFIRMED;
+
+  return prisma.$transaction(
+    async (tx) => {
+      // 1. Lock this event's row. Other registrations for the same event wait
+      //    here until we finish, so the seat count below can't change under us.
+      const rows = await tx.$queryRaw`
+        SELECT id, capacity, status, "holdMinutes", "registrationStartAt", "registrationEndAt"
+        FROM "Event"
+        WHERE id = ${eventId}::uuid
+        FOR UPDATE`;
+      const event = rows[0];
+
+      if (!event) throw serviceError('EVENT_NOT_FOUND', 'Event not found.');
+
+      // 2. Re-check the event state inside the lock (it may have changed
+      //    since the controller looked at it).
+      if (event.status !== EventStatus.OPEN) {
+        throw serviceError('REGISTRATION_CLOSED', 'Registration is not open for this event.');
+      }
+      const now = new Date();
+      if (event.registrationStartAt && now < event.registrationStartAt) {
+        throw serviceError('REGISTRATION_CLOSED', 'Registration has not opened yet.');
+      }
+      if (event.registrationEndAt && now > event.registrationEndAt) {
+        throw serviceError('REGISTRATION_CLOSED', 'Registration has closed.');
+      }
+
+      // 3. Find or create the participant (oldest row first, so the pick is stable).
+      let participant = await tx.participant.findFirst({
+        where: { email: input.email },
+        orderBy: { createdAt: 'asc' },
+      });
+      if (!participant) {
+        participant = await tx.participant.create({
+          data: { name: input.name, email: input.email },
+        });
+      }
+      const participantInfo = {
+        id: participant.id,
+        name: participant.name,
+        email: participant.email,
+      };
+
+      // 4. Does this person already have a registration for this event?
+      const existing = await tx.registration.findUnique({
+        where: { participantId_eventId: { participantId: participant.id, eventId } },
+      });
+
+      if (existing) {
+        if (existing.status === RegistrationStatus.CONFIRMED) {
+          throw serviceError('ALREADY_REGISTERED', 'You are already registered for this event.');
+        }
+        if (existing.status === RegistrationStatus.REJECTED) {
+          throw serviceError('REGISTRATION_REJECTED', 'This registration was rejected by the organizer.');
+        }
+        if (existing.status === RegistrationStatus.PENDING && existing.expiresAt > now) {
+          // Active hold: hand it back and do NOT reset the timer.
+          return { ...existing, participant: participantInfo };
+        }
+        // Otherwise (expired hold, EXPIRED, CANCELLED) we revive the same row below.
+      }
+
+      // 5. Capacity check (leaving out this person's own old row, if any).
+      if (event.capacity !== null) {
+        const taken = await countHeldSeats(tx, eventId, existing && existing.id);
+        if (taken >= event.capacity) {
+          throw serviceError('EVENT_FULL', 'Event registration is closed because capacity has been reached.');
+        }
+      }
+
+      // 6. Create or revive the registration. Paid (PENDING) ones get a deadline.
+      const expiresAt =
+        newStatus === RegistrationStatus.PENDING
+          ? new Date(Date.now() + event.holdMinutes * 60 * 1000)
+          : null;
+
+      const registration = existing
+        ? await tx.registration.update({
+            where: { id: existing.id },
+            data: { status: newStatus, expiresAt, extensionCount: 0 },
+          })
+        : await tx.registration.create({
+            data: { eventId, participantId: participant.id, status: newStatus, expiresAt },
+          });
+
+      // 7. Save the form answers (replacing any left over from a revived registration).
+      if (existing) {
+        await tx.registrationFieldValue.deleteMany({ where: { registrationId: registration.id } });
+      }
+      if (fieldValues.length > 0) {
+        await tx.registrationFieldValue.createMany({
+          data: fieldValues.map((f) => ({
+            registrationId: registration.id,
+            fieldId: f.fieldId,
+            value: f.value,
+          })),
+        });
+      }
+
+      return { ...registration, participant: participantInfo };
+    },
+    { maxWait: 10000, timeout: 15000 } // generous limits for a remote database
+  );
 }
 
-/**
- * =============================================================================
- * SERVICE REQUIREMENT: ticketService.generateTicket(registrationId)
- * =============================================================================
- * 
- * REQUIREMENTS FOR SERVICE LAYER IMPLEMENTATION (TO BE IMPLEMENTED BY COLLEAGUE):
- * 1. Verification:
- *    - Query the `Registration` record by `registrationId`.
- *    - Ensure registration exists and status is `CONFIRMED`.
- * 2. Token Generation:
- *    - Generate a secure, unique, and cryptographically random QR token
- *      (e.g., `crypto.randomUUID()` or HMAC-signed payload).
- * 3. Ticket Record Creation:
- *    - Insert into `Ticket` table
- * 4. Return Object Structure:
- *    - Return ticket details:
- *      {
- *        id: string,
- *        registrationId: string,
- *        qrToken: string,
- *        issuedAt: string | Date
- *      }
- * 5. Error Handling:
- *    - Handle unique constraint violations or registration not found errors.
- */
 const ticketService = {
+  /**
+   * Issues a ticket for a CONFIRMED registration. Safe to call twice:
+   * a second call returns the existing ticket.
+   */
   async generateTicket(registrationId) {
-    // =========================================================================
-    // TODO: [COLLEAGUE IMPLEMENTATION]
-    // Implement ticket generation service logic as described in the requirements above.
-    // =========================================================================
-    const ticketId = `tkt_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`; // just a template only
-    const qrToken = `QR_${registrationId}_${Date.now()}`; // just a template only
-    return {
-      id: ticketId,
-      registrationId,
-      qrToken,
-      issuedAt: new Date().toISOString()
-    };
-  }
+    if (!UUID_RE.test(registrationId)) {
+      throw serviceError('REGISTRATION_NOT_FOUND', 'Registration not found.');
+    }
+
+    const registration = await prisma.registration.findUnique({
+      where: { id: registrationId },
+      include: { ticket: true },
+    });
+    if (!registration) throw serviceError('REGISTRATION_NOT_FOUND', 'Registration not found.');
+    if (registration.status !== RegistrationStatus.CONFIRMED) {
+      throw serviceError('REGISTRATION_NOT_CONFIRMED', 'Registration is not confirmed.');
+    }
+
+    if (registration.ticket) return registration.ticket;
+
+    try {
+      return await prisma.ticket.create({
+        data: { registrationId, qrToken: crypto.randomBytes(24).toString('hex') },
+      });
+    } catch (err) {
+      // Two calls raced and the other one won: return its ticket.
+      if (err.code === 'P2002') {
+        return prisma.ticket.findUnique({ where: { registrationId } });
+      }
+      throw err;
+    }
+  },
 };
 
 module.exports = {
   getPublicEvent,
   getRegistrationFields,
   createRegistration,
-  ticketService
+  ticketService,
+  countHeldSeats
 };
