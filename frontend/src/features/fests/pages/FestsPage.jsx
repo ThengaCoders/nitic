@@ -1,18 +1,18 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { 
-  Calendar, 
-  Plus, 
-  Clock, 
-  Layers, 
-  ExternalLink, 
-  Trash2, 
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  Calendar,
+  Plus,
+  Clock,
+  Layers,
+  ExternalLink,
+  Trash2,
   CreditCard,
-  Ticket,
-  IndianRupee,
-  Search
+  AlertCircle
 } from 'lucide-react';
-import { mockDb } from '../../../data/mockData';
+import { organizerKeys, useOwnedFestsQuery } from '../../../hooks/useOrganizerQueries';
+import { festService } from '../../../services/festService';
 import { formatDateRange } from '../../../utils/formatDate';
 import { formatCurrency } from '../../../utils/formatCurrency';
 import { getFestStatus, sortFestsByStatusAndDate } from '../../../utils/statusUtils';
@@ -23,19 +23,16 @@ import Dropdown from '../../../components/ui/Dropdown';
 import Modal from '../../../components/ui/Modal';
 import ConfirmDialog from '../../../components/ui/ConfirmDialog';
 import EmptyState from '../../../components/ui/EmptyState';
-import { useAuth } from '../../../context/AuthContext';
 
 export default function FestsPage() {
   const navigate = useNavigate();
-  const { currentUser } = useAuth();
-  const [fests, setFests] = useState(() => 
-    mockDb.getFests().filter(f => f.ownerId === currentUser?.id || !f.ownerId)
-  );
+  const queryClient = useQueryClient();
+  const { data: fests = [], isLoading } = useOwnedFestsQuery();
   const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState('ALL'); // ALL, ONGOING, UPCOMING, EXPIRED
-  
-  // Create Fest Modal State
+  const [statusFilter, setStatusFilter] = useState('ALL');
+
   const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [createError, setCreateError] = useState('');
   const [newFestData, setNewFestData] = useState({
     name: '',
     tagline: '',
@@ -43,8 +40,28 @@ export default function FestsPage() {
     endDate: ''
   });
 
-  // Delete Fest Dialog State
   const [deleteFestId, setDeleteFestId] = useState(null);
+
+  const createFestMutation = useMutation({
+    mutationFn: festService.createFest,
+    onSuccess: (created) => {
+      queryClient.invalidateQueries({ queryKey: organizerKeys.fests });
+      setCreateModalOpen(false);
+      setNewFestData({ name: '', tagline: '', startDate: '', endDate: '' });
+      navigate(`/app/fests/${created.id}/overview`);
+    },
+    onError: (err) => {
+      setCreateError(err?.message || 'Failed to create fest.');
+    }
+  });
+
+  const deleteFestMutation = useMutation({
+    mutationFn: festService.deleteFest,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: organizerKeys.fests });
+      setDeleteFestId(null);
+    }
+  });
 
   const filteredFests = sortFestsByStatusAndDate(fests).filter((f) => {
     const matchesSearch =
@@ -61,27 +78,13 @@ export default function FestsPage() {
   const handleCreateFest = (e) => {
     e.preventDefault();
     if (!newFestData.name.trim()) return;
-
-    const created = mockDb.createFest({
-      ...newFestData,
-      ownerId: currentUser?.id
-    });
-    setFests(mockDb.getFests().filter(f => f.ownerId === currentUser?.id || !f.ownerId));
-    setCreateModalOpen(false);
-    setNewFestData({
-      name: '',
-      tagline: '',
-      startDate: '',
-      endDate: ''
-    });
-    navigate(`/app/fests/${created.id}/overview`);
+    setCreateError('');
+    createFestMutation.mutate(newFestData);
   };
 
   const handleDeleteFest = () => {
     if (!deleteFestId) return;
-    mockDb.deleteFest(deleteFestId);
-    setFests(mockDb.getFests().filter(f => f.ownerId === currentUser?.id || !f.ownerId));
-    setDeleteFestId(null);
+    deleteFestMutation.mutate(deleteFestId);
   };
 
   return (
@@ -105,7 +108,10 @@ export default function FestsPage() {
         <Button
           variant="primary"
           icon={Plus}
-          onClick={() => setCreateModalOpen(true)}
+          onClick={() => {
+            setCreateError('');
+            setCreateModalOpen(true);
+          }}
         >
           Create Fest
         </Button>
@@ -121,13 +127,12 @@ export default function FestsPage() {
           />
         </div>
 
-        {/* Status Filter Buttons */}
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
           {[
             { label: 'All', value: 'ALL' },
             { label: 'Ongoing', value: 'ONGOING' },
             { label: 'Upcoming', value: 'UPCOMING' },
-            { label: 'Expired', value: 'EXPIRED' },
+            { label: 'Expired', value: 'EXPIRED' }
           ].map((s) => (
             <button
               key={s.value}
@@ -145,14 +150,28 @@ export default function FestsPage() {
         </div>
       </div>
 
-      {/* Fests Listing - STRICT: NO POSTER IMAGES PER CARD DESIGN DECISION */}
-      {filteredFests.length === 0 ? (
+      {isLoading ? (
+        <div className="p-8 bg-white rounded-2xl border border-[#E5EAF1] text-center text-xs text-[#64748B]">
+          Loading fests...
+        </div>
+      ) : filteredFests.length === 0 ? (
         <EmptyState
           icon={Calendar}
           title="No Fests Found"
-          description={searchQuery ? `No fests match "${searchQuery}". Try a different keyword.` : 'You have not created any Fests yet.'}
+          description={
+            searchQuery
+              ? `No fests match "${searchQuery}". Try a different keyword.`
+              : 'You have not created any Fests yet.'
+          }
           actionLabel={searchQuery ? 'Clear Filters' : 'Create Your First Fest'}
-          onAction={searchQuery ? () => { setSearchQuery(''); setStatusFilter('ALL'); } : () => setCreateModalOpen(true)}
+          onAction={
+            searchQuery
+              ? () => {
+                  setSearchQuery('');
+                  setStatusFilter('ALL');
+                }
+              : () => setCreateModalOpen(true)
+          }
         />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -167,10 +186,9 @@ export default function FestsPage() {
                 className="p-5 bg-white rounded-2xl border border-[#E5EAF1] shadow-xs hover:border-[#2563EB]/50 hover:shadow-md transition-all duration-150 flex flex-col justify-between cursor-pointer group"
               >
                 <div>
-                  {/* Top Row: Status Badge & Dropdown Actions */}
                   <div className="flex items-center justify-between gap-2 mb-3">
                     <StatusBadge status={festStatus} size="xs" />
-                    
+
                     <div onClick={(e) => e.stopPropagation()}>
                       <Dropdown
                         items={[
@@ -201,7 +219,6 @@ export default function FestsPage() {
                     </div>
                   </div>
 
-                  {/* Fest Name & Tagline */}
                   <h3 className="text-lg font-bold text-[#111827] group-hover:text-[#2563EB] transition-colors leading-snug">
                     {fest.name}
                   </h3>
@@ -209,7 +226,6 @@ export default function FestsPage() {
                     {fest.tagline}
                   </p>
 
-                  {/* Dates */}
                   <div className="mt-3 space-y-1.5 text-xs text-[#64748B]">
                     <div className="flex items-center gap-1.5">
                       <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
@@ -218,7 +234,6 @@ export default function FestsPage() {
                   </div>
                 </div>
 
-                {/* Bottom Numeric Metrics & Link */}
                 <div className="mt-5 pt-3.5 border-t border-slate-100">
                   <div className="grid grid-cols-3 gap-2 text-left mb-3">
                     <div>
@@ -243,7 +258,7 @@ export default function FestsPage() {
 
                   <div className="flex items-center justify-between text-xs pt-1 border-t border-slate-50">
                     <span className="text-[11px] text-slate-400 font-mono">
-                      {fest.bankDetails?.bankName}
+                      {fest.bankDetails?.bankName || 'Bank Setup Pending'}
                     </span>
                     <span className="text-[#2563EB] font-semibold group-hover:translate-x-0.5 transition-transform">
                       Open Fest Workspace →
@@ -264,6 +279,13 @@ export default function FestsPage() {
         description="Set up an umbrella workspace for your college festival. You can add multiple child events inside it."
       >
         <form onSubmit={handleCreateFest} className="space-y-4 text-left">
+          {createError && (
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{createError}</span>
+            </div>
+          )}
+
           <div>
             <label className="block text-xs font-semibold text-[#111827] mb-1">Fest Name *</label>
             <input
@@ -312,8 +334,8 @@ export default function FestsPage() {
             <Button variant="secondary" onClick={() => setCreateModalOpen(false)}>
               Cancel
             </Button>
-            <Button variant="primary" type="submit">
-              Create Fest Workspace
+            <Button variant="primary" type="submit" disabled={createFestMutation.isPending}>
+              {createFestMutation.isPending ? 'Creating...' : 'Create Fest Workspace'}
             </Button>
           </div>
         </form>
@@ -325,8 +347,9 @@ export default function FestsPage() {
         onClose={() => setDeleteFestId(null)}
         onConfirm={handleDeleteFest}
         title="Delete Fest Workspace"
-        description="Are you sure you want to delete this Fest? All child events and configurations inside it will also be permanently deleted. This action cannot be undone."
-        confirmText="Yes, Delete Fest"
+        message="Are you sure you want to delete this Fest? All child events and configurations inside it will also be permanently deleted. This action cannot be undone."
+        confirmText={deleteFestMutation.isPending ? 'Deleting...' : 'Yes, Delete Fest'}
+        danger
       />
     </div>
   );

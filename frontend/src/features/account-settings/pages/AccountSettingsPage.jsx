@@ -1,35 +1,174 @@
-import React, { useState } from 'react';
-import { 
-  User, 
-  Mail, 
-  Building, 
-  Phone, 
-  Shield, 
-  Check, 
-  Key, 
-  Bell,
+import { useState } from 'react';
+import {
+  Check,
   Save,
   Laptop,
   Smartphone,
-  LogOut,
-  ShieldCheck
+  AlertCircle
 } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
+import { accountService } from '../../../services/accountService';
 import Button from '../../../components/ui/Button';
 
-export default function AccountSettingsPage() {
-  const { currentUser } = useAuth();
-  
+function AccountProfileForm({ currentUser, updateCurrentUser, onSuccess, onError }) {
   const [formData, setFormData] = useState({
-    name: currentUser.name,
-    email: currentUser.email,
-    organization: currentUser.organization || currentUser.college || 'National Institute of Technology Calicut',
-    phoneNumber: currentUser.phoneNumber || currentUser.phone || '+91 98450 12345',
+    name: currentUser?.name || '',
+    email: currentUser?.email || '',
+    organization: currentUser?.organization || '',
+    phoneNumber: currentUser?.phoneNumber || ''
   });
 
-  const [savedSuccess, setSavedSuccess] = useState(false);
+  const [passwordData, setPasswordData] = useState({
+    currentPassword: '',
+    newPassword: ''
+  });
 
-  // Mock Active Sessions
+  const [isSaving, setIsSaving] = useState(false);
+
+  const handleSave = async (e) => {
+    e.preventDefault();
+    onError('');
+    onSuccess('');
+    setIsSaving(true);
+
+    try {
+      const updatedUser = await accountService.updateProfile(formData);
+      updateCurrentUser(updatedUser);
+
+      if (passwordData.currentPassword || passwordData.newPassword) {
+        await accountService.updatePassword(passwordData);
+        setPasswordData({ currentPassword: '', newPassword: '' });
+        onSuccess('Profile settings and password updated successfully.');
+      } else {
+        onSuccess('Profile settings saved successfully.');
+      }
+    } catch (err) {
+      onError(err?.message || 'Failed to save account settings.');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <form onSubmit={handleSave} className="space-y-6">
+      {/* Profile Card */}
+      <div className="bg-white border border-[#E5EAF1] rounded-2xl p-5 sm:p-6 space-y-4">
+        <div className="border-b border-[#E5EAF1] pb-3 mb-4">
+          <h3 className="font-bold text-base text-[#111827]">Organizer Profile</h3>
+          <p className="text-xs text-[#64748B]">Personal details tied to your NITIC account.</p>
+        </div>
+
+        <div className="flex items-center gap-4 mb-4">
+          <div className="w-14 h-14 rounded-2xl bg-[#163B78] text-white flex items-center justify-center font-bold text-lg shadow-sm">
+            {currentUser?.avatar || 'U'}
+          </div>
+          <div>
+            <div className="text-sm font-bold text-[#111827]">{currentUser?.name}</div>
+            <div className="text-xs text-[#64748B]">{currentUser?.email}</div>
+            <span className="inline-block mt-1 text-[10px] font-bold uppercase bg-blue-50 text-[#2563EB] px-2 py-0.5 rounded border border-blue-100">
+              Organizer Account
+            </span>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-xs font-semibold text-[#111827] mb-1">Full Name</label>
+            <input
+              type="text"
+              required
+              value={formData.name}
+              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+              className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#E5EAF1] rounded-xl focus:ring-2 focus:ring-[#2563EB] focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-[#111827] mb-1">Email Address</label>
+            <input
+              type="email"
+              required
+              value={formData.email}
+              onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+              className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#E5EAF1] rounded-xl focus:ring-2 focus:ring-[#2563EB] focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-xs font-semibold text-[#111827] mb-1">
+              Organization / Institution
+            </label>
+            <input
+              type="text"
+              value={formData.organization}
+              onChange={(e) => setFormData({ ...formData, organization: e.target.value })}
+              className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#E5EAF1] rounded-xl focus:ring-2 focus:ring-[#2563EB] focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-[#111827] mb-1">Phone Number</label>
+            <input
+              type="text"
+              value={formData.phoneNumber}
+              onChange={(e) => setFormData({ ...formData, phoneNumber: e.target.value })}
+              className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#E5EAF1] rounded-xl focus:ring-2 focus:ring-[#2563EB] focus:outline-none"
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Security & Password */}
+      <div className="bg-white border border-[#E5EAF1] rounded-2xl p-5 sm:p-6 space-y-4">
+        <div className="border-b border-[#E5EAF1] pb-3 mb-4">
+          <h3 className="font-bold text-base text-[#111827]">Security & Password</h3>
+          <p className="text-xs text-[#64748B]">Leave blank unless you want to change your password.</p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-xs font-semibold text-[#111827] mb-1">
+              Current Password
+            </label>
+            <input
+              type="password"
+              value={passwordData.currentPassword}
+              onChange={(e) =>
+                setPasswordData({ ...passwordData, currentPassword: e.target.value })
+              }
+              placeholder="••••••••••••"
+              className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#E5EAF1] rounded-xl focus:ring-2 focus:ring-[#2563EB] focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-[#111827] mb-1">New Password</label>
+            <input
+              type="password"
+              minLength={passwordData.newPassword ? 6 : undefined}
+              value={passwordData.newPassword}
+              onChange={(e) => setPasswordData({ ...passwordData, newPassword: e.target.value })}
+              placeholder="••••••••••••"
+              className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#E5EAF1] rounded-xl focus:ring-2 focus:ring-[#2563EB] focus:outline-none"
+            />
+          </div>
+        </div>
+      </div>
+
+      <div className="flex justify-end">
+        <Button type="submit" variant="primary" icon={Save} disabled={isSaving}>
+          {isSaving ? 'Saving...' : 'Save Account Profile'}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+export default function AccountSettingsPage() {
+  const { currentUser, updateCurrentUser } = useAuth();
+  const [savedSuccess, setSavedSuccess] = useState('');
+  const [errorMessage, setErrorMessage] = useState('');
+
+  // Active Devices & Sessions (frontend-only for now)
   const [sessions, setSessions] = useState([
     {
       id: 'sess-1',
@@ -51,19 +190,19 @@ export default function AccountSettingsPage() {
     }
   ]);
 
-  const handleSave = (e) => {
-    e.preventDefault();
-    setSavedSuccess(true);
-    setTimeout(() => setSavedSuccess(false), 3000);
+  const handleSuccess = (msg) => {
+    setSavedSuccess(msg);
+    if (msg) {
+      setTimeout(() => setSavedSuccess(''), 3500);
+    }
   };
 
   const handleRevokeSession = (sessionId) => {
-    setSessions(sessions.filter(s => s.id !== sessionId));
+    setSessions(sessions.filter((s) => s.id !== sessionId));
   };
 
   return (
     <div className="space-y-6 text-left max-w-4xl">
-      {/* Header */}
       <div>
         <h2 className="text-xl sm:text-2xl font-bold text-[#111827] tracking-tight">
           Account Settings
@@ -76,119 +215,26 @@ export default function AccountSettingsPage() {
       {savedSuccess && (
         <div className="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs font-semibold flex items-center gap-2">
           <Check className="w-4 h-4 text-emerald-600" />
-          Profile settings saved successfully.
+          <span>{savedSuccess}</span>
         </div>
       )}
 
-      <form onSubmit={handleSave} className="space-y-6">
-        {/* Profile Card */}
-        <div className="bg-white border border-[#E5EAF1] rounded-2xl p-5 sm:p-6 space-y-4">
-          <div className="border-b border-[#E5EAF1] pb-3 mb-4">
-            <h3 className="font-bold text-base text-[#111827]">Organizer Profile</h3>
-            <p className="text-xs text-[#64748B]">Personal details tied to your NITIC account.</p>
-          </div>
-
-          <div className="flex items-center gap-4 mb-4">
-            <div className="w-14 h-14 rounded-2xl bg-[#163B78] text-white flex items-center justify-center font-bold text-lg shadow-sm">
-              {currentUser.avatar}
-            </div>
-            <div>
-              <div className="text-sm font-bold text-[#111827]">{currentUser.name}</div>
-              <div className="text-xs text-[#64748B]">{currentUser.email}</div>
-              <span className="inline-block mt-1 text-[10px] font-bold uppercase bg-blue-50 text-[#2563EB] px-2 py-0.5 rounded border border-blue-100">
-                Organizer Account
-              </span>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-[#111827] mb-1">Full Name</label>
-              <input
-                type="text"
-                required
-                value={formData.name}
-                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#E5EAF1] rounded-xl focus:ring-2 focus:ring-[#2563EB] focus:outline-none"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-[#111827] mb-1">Email Address</label>
-              <input
-                type="email"
-                required
-                value={formData.email}
-                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#E5EAF1] rounded-xl focus:ring-2 focus:ring-[#2563EB] focus:outline-none"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-[#111827] mb-1">Organization / Institution</label>
-              <input
-                type="text"
-                value={formData.organization}
-                onChange={(e) => setFormData({ ...formData, organization: e.target.value })}
-                className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#E5EAF1] rounded-xl focus:ring-2 focus:ring-[#2563EB] focus:outline-none"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-[#111827] mb-1">Phone Number</label>
-              <input
-                type="text"
-                value={formData.phoneNumber}
-                onChange={(e) => setFormData({ ...formData, phoneNumber: e.target.value })}
-                className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#E5EAF1] rounded-xl focus:ring-2 focus:ring-[#2563EB] focus:outline-none"
-              />
-            </div>
-          </div>
+      {errorMessage && (
+        <div className="p-4 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl text-xs font-semibold flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 text-rose-600" />
+          <span>{errorMessage}</span>
         </div>
+      )}
 
-        {/* Security & Password */}
-        <div className="bg-white border border-[#E5EAF1] rounded-2xl p-5 sm:p-6 space-y-4">
-          <div className="border-b border-[#E5EAF1] pb-3 mb-4">
-            <h3 className="font-bold text-base text-[#111827]">Security & Password</h3>
-            <p className="text-xs text-[#64748B]">Manage your password and authentication security.</p>
-          </div>
+      <AccountProfileForm
+        key={`${currentUser?.id || 'user'}-${currentUser?.email || ''}`}
+        currentUser={currentUser}
+        updateCurrentUser={updateCurrentUser}
+        onSuccess={handleSuccess}
+        onError={setErrorMessage}
+      />
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-[#111827] mb-1">Current Password</label>
-              <input
-                type="password"
-                placeholder="••••••••••••"
-                className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#E5EAF1] rounded-xl focus:ring-2 focus:ring-[#2563EB] focus:outline-none"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-[#111827] mb-1">New Password</label>
-              <input
-                type="password"
-                placeholder="••••••••••••"
-                className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#E5EAF1] rounded-xl focus:ring-2 focus:ring-[#2563EB] focus:outline-none"
-              />
-            </div>
-          </div>
-
-          <div className="p-3 bg-blue-50/70 border border-blue-100 rounded-xl flex items-center justify-between text-xs">
-            <div className="flex items-center gap-2 text-[#2563EB]">
-              <ShieldCheck className="w-4 h-4" />
-              <span className="font-semibold">Two-Factor Authentication (2FA) is Active via College Email</span>
-            </div>
-            <span className="text-[10px] uppercase font-bold text-slate-400">Enforced</span>
-          </div>
-        </div>
-
-        <div className="flex justify-end">
-          <Button type="submit" variant="primary" icon={Save}>
-            Save Account Profile
-          </Button>
-        </div>
-      </form>
-
-      {/* Active Sessions & Devices (Phase 2 Requirement) */}
+      {/* Active Sessions & Devices (Frontend-only for now) */}
       <div className="bg-white border border-[#E5EAF1] rounded-2xl p-5 sm:p-6 space-y-4">
         <div className="border-b border-[#E5EAF1] pb-3">
           <h3 className="font-bold text-base text-[#111827]">Active Devices & Sessions</h3>

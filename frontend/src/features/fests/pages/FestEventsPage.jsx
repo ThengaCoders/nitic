@@ -1,24 +1,28 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
-import { 
-  Plus, 
-  Search, 
-  Calendar, 
-  Clock, 
-  MapPin, 
-  Users, 
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  Plus,
+  Calendar,
+  Clock,
+  MapPin,
   ArrowRight,
   ExternalLink,
   Tag,
   Trash2,
   Edit,
-  CheckCircle2,
   Lock,
-  Filter,
-  ClipboardList
+  ClipboardList,
+  AlertCircle
 } from 'lucide-react';
-import { mockDb } from '../../../data/mockData';
 import { useAuth } from '../../../context/AuthContext';
+import {
+  organizerKeys,
+  useEditorFestQuery,
+  useFestEventsQuery,
+  useFestQuery
+} from '../../../hooks/useOrganizerQueries';
+import { festEventService } from '../../../services/festEventService';
 import { formatCurrency } from '../../../utils/formatCurrency';
 import {
   getEventCategoryLabel,
@@ -46,31 +50,84 @@ export default function FestEventsPage() {
   const { festId } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
+  const queryClient = useQueryClient();
   const { currentUser } = useAuth();
-  const fest = mockDb.getFestById(festId);
-  const isEditor = location.pathname.startsWith('/app/editor/') || Boolean(fest && fest.ownerId && currentUser && fest.ownerId !== currentUser.id);
-  const [events, setEvents] = useState(() => mockDb.getChildEventsByFest(festId));
+
+  const isEditorRoute = location.pathname.startsWith('/app/editor/');
+  const { data: ownerFest } = useFestQuery(festId, !isEditorRoute);
+  const { data: editorFest } = useEditorFestQuery(festId, isEditorRoute);
+  const fest = isEditorRoute ? editorFest : ownerFest;
+
+  const isEditor =
+    isEditorRoute || Boolean(fest && fest.ownerId && currentUser && fest.ownerId !== currentUser.id);
+
+  const { data: events = [], isLoading } = useFestEventsQuery(festId);
+
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [deleteEventTarget, setDeleteEventTarget] = useState(null);
   const [editEventTarget, setEditEventTarget] = useState(null);
   const [formViewerEvent, setFormViewerEvent] = useState(null);
+  const [modalError, setModalError] = useState('');
 
-  // New event form state
   const [formData, setFormData] = useState(() =>
     createDefaultEventFormData({
       date: '2027-03-27',
       time: '09:00 AM – 05:00 PM',
-      venue: fest?.venue || 'Main Stage',
-      capacity: 250,
+      venue: 'Main Stage',
+      capacity: 250
     })
   );
 
-  // Edit event form state
   const [editFormData, setEditFormData] = useState(() => createDefaultEventFormData());
 
+  const createMutation = useMutation({
+    mutationFn: (payload) => festEventService.createFestEvent(festId, payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: organizerKeys.festEvents(festId) });
+      queryClient.invalidateQueries({ queryKey: organizerKeys.fest(festId) });
+      queryClient.invalidateQueries({ queryKey: organizerKeys.fests });
+      setCreateModalOpen(false);
+      setFormData(
+        createDefaultEventFormData({
+          date: '2027-03-27',
+          time: '09:00 AM – 05:00 PM',
+          venue: 'Main Stage',
+          capacity: 250
+        })
+      );
+    },
+    onError: (err) => {
+      setModalError(err?.message || 'Failed to create event.');
+    }
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: ({ eventId, payload }) =>
+      festEventService.updateFestEvent(festId, eventId, payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: organizerKeys.festEvents(festId) });
+      queryClient.invalidateQueries({ queryKey: organizerKeys.fest(festId) });
+      setEditEventTarget(null);
+    },
+    onError: (err) => {
+      setModalError(err?.message || 'Failed to update event.');
+    }
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (eventId) => festEventService.deleteFestEvent(festId, eventId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: organizerKeys.festEvents(festId) });
+      queryClient.invalidateQueries({ queryKey: organizerKeys.fest(festId) });
+      queryClient.invalidateQueries({ queryKey: organizerKeys.fests });
+      setDeleteEventTarget(null);
+    }
+  });
+
   const handleOpenEditModal = (event) => {
+    setModalError('');
     setEditEventTarget(event);
     setEditFormData(
       createDefaultEventFormData({
@@ -79,58 +136,48 @@ export default function FestEventsPage() {
         date: event.date || '',
         time: event.time || '',
         venue: event.venue || '',
-        ticketPrice: event.ticketPrice || event.price || 0,
+        ticketPrice: event.registrationFee ?? event.ticketPrice ?? 0,
         capacity: event.capacity || event.metrics?.capacity || 200,
         registrationStartAt: toDateTimeLocalValue(event.registrationStartAt),
         registrationEndAt: toDateTimeLocalValue(event.registrationEndAt),
         status: normalizeEventStatus(event.status),
         description: event.description || '',
-        registrationFields: event.registrationFields || [],
+        registrationFields: event.registrationFields || []
       })
     );
   };
 
   const filteredEvents = events.filter((e) => {
     const categoryLabel = getEventCategoryLabel(e.category);
-    const matchesSearch = e.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    const matchesSearch =
+      e.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       categoryLabel.toLowerCase().includes(searchQuery.toLowerCase()) ||
       (e.category && e.category.toLowerCase().includes(searchQuery.toLowerCase()));
     const displayStatus = getEventDisplayStatus(e);
-    const matchesStatus = statusFilter === 'ALL' || displayStatus.toUpperCase() === statusFilter.toUpperCase();
+    const matchesStatus =
+      statusFilter === 'ALL' || displayStatus.toUpperCase() === statusFilter.toUpperCase();
     return matchesSearch && matchesStatus;
   });
 
   const handleCreateEvent = (e) => {
     e.preventDefault();
     if (!formData.name.trim()) return;
-
-    mockDb.createChildEvent(festId, prepareEventPayload(formData));
-    setEvents(mockDb.getChildEventsByFest(festId));
-    setCreateModalOpen(false);
-    setFormData(
-      createDefaultEventFormData({
-        date: '2027-03-27',
-        time: '09:00 AM – 05:00 PM',
-        venue: fest?.venue || 'Main Stage',
-        capacity: 250,
-      })
-    );
+    setModalError('');
+    createMutation.mutate(prepareEventPayload(formData));
   };
 
   const handleUpdateEvent = (e) => {
     e.preventDefault();
     if (!editEventTarget || !editFormData.name.trim()) return;
-
-    mockDb.updateChildEvent(editEventTarget.id, prepareEventPayload(editFormData));
-    setEvents(mockDb.getChildEventsByFest(festId));
-    setEditEventTarget(null);
+    setModalError('');
+    const payload = prepareEventPayload(editFormData);
+    delete payload.registrationFields;
+    updateMutation.mutate({ eventId: editEventTarget.id, payload });
   };
 
   const handleDeleteEvent = () => {
     if (!deleteEventTarget) return;
-    mockDb.deleteChildEvent(deleteEventTarget.id);
-    setEvents(mockDb.getChildEventsByFest(festId));
-    setDeleteEventTarget(null);
+    deleteMutation.mutate(deleteEventTarget.id);
   };
 
   return (
@@ -153,7 +200,7 @@ export default function FestEventsPage() {
             )}
           </div>
           <p className="text-sm text-[#64748B] mt-1">
-            {isEditor 
+            {isEditor
               ? 'You have Editor access to create, update, and manage sub-events for this fest.'
               : 'Manage sub-events, departmental competitions, pro-nites, and workshops.'}
           </p>
@@ -162,7 +209,10 @@ export default function FestEventsPage() {
         <Button
           variant="primary"
           icon={<Plus className="w-4 h-4" />}
-          onClick={() => setCreateModalOpen(true)}
+          onClick={() => {
+            setModalError('');
+            setCreateModalOpen(true);
+          }}
         >
           Create Event
         </Button>
@@ -184,7 +234,7 @@ export default function FestEventsPage() {
             { label: 'Published', value: 'PUBLISHED' },
             { label: 'Draft', value: 'DRAFT' },
             { label: 'Closed', value: 'CLOSED' },
-            { label: 'Completed', value: 'COMPLETED' },
+            { label: 'Completed', value: 'COMPLETED' }
           ].map((s) => (
             <button
               key={s.value}
@@ -202,110 +252,117 @@ export default function FestEventsPage() {
         </div>
       </div>
 
-      {/* Events Listing Cards - NO POSTER IMAGES per strict rules */}
-      {filteredEvents.length === 0 ? (
+      {isLoading ? (
+        <div className="p-8 bg-white border border-[#E5EAF1] rounded-2xl text-center text-xs text-[#64748B]">
+          Loading fest events...
+        </div>
+      ) : filteredEvents.length === 0 ? (
         <EmptyState
           title="No events found"
-          description={searchQuery ? 'Try adjusting your search query or filter.' : 'Create your first sub-event in this fest.'}
+          description={
+            searchQuery
+              ? 'Try adjusting your search query or filter.'
+              : 'Create your first sub-event in this fest.'
+          }
           actionLabel="Create Event"
-          onAction={() => setCreateModalOpen(true)}
+          onAction={() => {
+            setModalError('');
+            setCreateModalOpen(true);
+          }}
         />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {filteredEvents.map((item) => {
             const eventHref = `/app/fests/${festId}/events/${item.id}/overview`;
 
-            // Editors are strictly prevented from entering child event workspaces
             const handleCardClick = () => {
               if (isEditor) {
-                // For editors, clicking the card opens the edit modal directly
                 handleOpenEditModal(item);
               } else {
                 navigate(eventHref);
               }
             };
 
-            const dropdownItems = isEditor ? [
-              {
-                label: 'View Registration Form',
-                icon: ClipboardList,
-                onClick: () => setFormViewerEvent(item)
-              },
-              {
-                label: 'Edit Event Details',
-                icon: Edit,
-                onClick: () => handleOpenEditModal(item)
-              },
-              { divider: true },
-              {
-                label: 'Delete Event',
-                icon: Trash2,
-                danger: true,
-                onClick: () => setDeleteEventTarget(item)
-              }
-            ] : [
-              {
-                label: 'Manage Event Workspace',
-                icon: ExternalLink,
-                onClick: () => navigate(eventHref)
-              },
-              {
-                label: 'View Registration Form',
-                icon: ClipboardList,
-                onClick: () => setFormViewerEvent(item)
-              },
-              {
-                label: 'Manage Tickets',
-                icon: Tag,
-                onClick: () => navigate(`/app/fests/${festId}/events/${item.id}/tickets`)
-              },
-              {
-                label: 'Edit Event Details',
-                icon: Edit,
-                onClick: () => handleOpenEditModal(item)
-              },
-              { divider: true },
-              {
-                label: 'Delete Event',
-                icon: Trash2,
-                danger: true,
-                onClick: () => setDeleteEventTarget(item)
-              }
-            ];
+            const dropdownItems = isEditor
+              ? [
+                  {
+                    label: 'View Registration Form',
+                    icon: ClipboardList,
+                    onClick: () => setFormViewerEvent(item)
+                  },
+                  {
+                    label: 'Edit Event Details',
+                    icon: Edit,
+                    onClick: () => handleOpenEditModal(item)
+                  },
+                  { divider: true },
+                  {
+                    label: 'Delete Event',
+                    icon: Trash2,
+                    danger: true,
+                    onClick: () => setDeleteEventTarget(item)
+                  }
+                ]
+              : [
+                  {
+                    label: 'Manage Event Workspace',
+                    icon: ExternalLink,
+                    onClick: () => navigate(eventHref)
+                  },
+                  {
+                    label: 'View Registration Form',
+                    icon: ClipboardList,
+                    onClick: () => setFormViewerEvent(item)
+                  },
+                  {
+                    label: 'Manage Tickets',
+                    icon: Tag,
+                    onClick: () => navigate(`/app/fests/${festId}/events/${item.id}/tickets`)
+                  },
+                  {
+                    label: 'Edit Event Details',
+                    icon: Edit,
+                    onClick: () => handleOpenEditModal(item)
+                  },
+                  { divider: true },
+                  {
+                    label: 'Delete Event',
+                    icon: Trash2,
+                    danger: true,
+                    onClick: () => setDeleteEventTarget(item)
+                  }
+                ];
 
             return (
               <div
                 key={item.id}
                 onClick={handleCardClick}
                 className={`bg-white border border-[#E5EAF1] rounded-2xl p-5 transition-all flex flex-col justify-between group ${
-                  isEditor 
-                    ? 'hover:border-slate-300 shadow-xs cursor-pointer' 
+                  isEditor
+                    ? 'hover:border-slate-300 shadow-xs cursor-pointer'
                     : 'hover:border-blue-300 hover:shadow-md cursor-pointer'
                 }`}
               >
                 <div>
-                  {/* Top line: Category + Status Badge + Dropdown Actions */}
                   <div className="flex items-center justify-between gap-2 mb-3">
                     <span className="text-[11px] font-bold uppercase tracking-wider text-[#2563EB] bg-blue-50 px-2 py-0.5 rounded border border-blue-100">
                       {getEventCategoryLabel(item.category)}
                     </span>
-                    
+
                     <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
                       <StatusBadge status={getEventDisplayStatus(item)} size="xs" />
                       <Dropdown items={dropdownItems} />
                     </div>
                   </div>
 
-                  {/* Title */}
                   <h3 className="text-base font-bold text-[#111827] group-hover:text-[#2563EB] transition-colors leading-snug line-clamp-2">
                     {item.name}
                   </h3>
 
-                  {/* Metadata */}
                   <div className="mt-3 space-y-1.5 text-xs text-[#64748B]">
                     <div className="flex items-center gap-2">
                       <Calendar className="w-3.5 h-3.5 shrink-0 text-slate-400" />
-                      <span>{item.date}</span>
+                      <span>{item.date || 'Date TBA'}</span>
                     </div>
                     {item.time && (
                       <div className="flex items-center gap-2">
@@ -320,20 +377,21 @@ export default function FestEventsPage() {
                   </div>
                 </div>
 
-                {/* Bottom metrics & link */}
                 <div className="mt-5 pt-3.5 border-t border-slate-100">
                   <div className="grid grid-cols-2 gap-2 text-left mb-3">
                     <div>
                       <div className="text-[10px] uppercase font-bold text-slate-400">Tickets Sold</div>
                       <div className="text-sm font-extrabold text-[#111827]">
-                        {item.metrics?.ticketsSold || item.ticketsSold || 0}
-                        {item.capacity || item.metrics?.capacity ? ` / ${item.capacity || item.metrics?.capacity}` : ''}
+                        {item.metrics?.ticketsSold || 0}
+                        {item.capacity || item.metrics?.capacity
+                          ? ` / ${item.capacity || item.metrics?.capacity}`
+                          : ''}
                       </div>
                     </div>
                     <div>
                       <div className="text-[10px] uppercase font-bold text-slate-400">Revenue</div>
                       <div className="text-sm font-extrabold text-[#2563EB]">
-                        {formatCurrency(item.metrics?.revenue || item.revenue || 0)}
+                        {formatCurrency(item.metrics?.revenue || 0)}
                       </div>
                     </div>
                   </div>
@@ -350,7 +408,7 @@ export default function FestEventsPage() {
                       <ClipboardList className="w-3 h-3" />
                       <span>View Form ({2 + (item.registrationFields?.length || 0)})</span>
                     </button>
-                    
+
                     {isEditor ? (
                       <button
                         type="button"
@@ -385,6 +443,13 @@ export default function FestEventsPage() {
         maxWidth="max-w-2xl"
       >
         <form onSubmit={handleCreateEvent} className="space-y-4 text-left">
+          {modalError && (
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{modalError}</span>
+            </div>
+          )}
+
           <EventFormFields formData={formData} onChange={setFormData} />
 
           <RegistrationFormBuilder
@@ -396,28 +461,35 @@ export default function FestEventsPage() {
             <Button variant="secondary" type="button" onClick={() => setCreateModalOpen(false)}>
               Cancel
             </Button>
-            <Button variant="primary" type="submit">
-              Create Event
+            <Button variant="primary" type="submit" disabled={createMutation.isPending}>
+              {createMutation.isPending ? 'Creating...' : 'Create Event'}
             </Button>
           </div>
         </form>
       </Modal>
 
-      {/* Edit Event Modal (Accessible by both Admins and Editors) */}
+      {/* Edit Event Modal */}
       <Modal
         isOpen={!!editEventTarget}
         onClose={() => setEditEventTarget(null)}
         title={`Edit Event: ${editEventTarget?.name || ''}`}
       >
         <form onSubmit={handleUpdateEvent} className="space-y-4 text-left">
+          {modalError && (
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{modalError}</span>
+            </div>
+          )}
+
           <EventFormFields formData={editFormData} onChange={setEditFormData} isEdit />
 
           <div className="pt-4 flex items-center justify-end gap-2 border-t border-[#E5EAF1]">
             <Button variant="secondary" type="button" onClick={() => setEditEventTarget(null)}>
               Cancel
             </Button>
-            <Button variant="primary" type="submit">
-              Save Changes
+            <Button variant="primary" type="submit" disabled={updateMutation.isPending}>
+              {updateMutation.isPending ? 'Saving...' : 'Save Changes'}
             </Button>
           </div>
         </form>
@@ -429,9 +501,9 @@ export default function FestEventsPage() {
         onClose={() => setDeleteEventTarget(null)}
         onConfirm={handleDeleteEvent}
         title="Delete Sub-Event"
-        message={`Are you sure you want to permanently delete "${deleteEventTarget?.name}"? All registered attendee tickets and configurations for this event will be removed.`}
-        confirmText="Delete Event"
-        danger
+        description={`Are you sure you want to permanently delete "${deleteEventTarget?.name}"? All registered attendee tickets and configurations for this event will be removed.`}
+        confirmText={deleteMutation.isPending ? 'Deleting...' : 'Delete Event'}
+        isLoading={deleteMutation.isPending}
       />
 
       {/* Read-only Form Structure Viewer */}

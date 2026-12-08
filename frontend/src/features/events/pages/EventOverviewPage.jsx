@@ -1,21 +1,22 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { 
-  Calendar, 
-  MapPin, 
-  Ticket, 
-  ShoppingBag, 
-  UserCheck, 
-  IndianRupee, 
-  Clock,
-  ArrowRight,
-  ExternalLink,
-  Info,
+import {
+  Calendar,
+  MapPin,
+  Ticket,
+  ShoppingBag,
+  UserCheck,
+  IndianRupee,
   Building2,
   ChevronRight,
   ClipboardList
 } from 'lucide-react';
-import { mockDb } from '../../../data/mockData';
+import {
+  useFestEventAttendeesQuery,
+  useFestEventOrdersQuery,
+  useFestEventQuery,
+  useFestQuery
+} from '../../../hooks/useOrganizerQueries';
 import { formatCurrency } from '../../../utils/formatCurrency';
 import { getEventCategoryLabel, getEventDisplayStatus } from '../../../utils/statusUtils';
 import RegistrationFormViewerModal from '../../../components/events/RegistrationFormViewerModal';
@@ -26,11 +27,19 @@ import Button from '../../../components/ui/Button';
 export default function EventOverviewPage() {
   const { festId, eventId } = useParams();
   const [formViewerOpen, setFormViewerOpen] = useState(false);
-  const fest = mockDb.getFestById(festId);
-  const event = mockDb.getChildEventById(eventId);
-  const tickets = mockDb.getTicketsByEventId(eventId);
-  const orders = mockDb.getOrdersByEventId(eventId);
-  const attendees = mockDb.getAttendeesByEventId(eventId);
+
+  const { data: fest } = useFestQuery(festId);
+  const { data: event, isLoading } = useFestEventQuery(festId, eventId);
+  const { data: orders = [] } = useFestEventOrdersQuery(festId, eventId);
+  const { data: attendees = [] } = useFestEventAttendeesQuery(festId, eventId);
+
+  if (isLoading) {
+    return (
+      <div className="p-8 bg-white border border-[#E5EAF1] rounded-2xl text-center text-xs text-[#64748B]">
+        Loading event overview...
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 text-left">
@@ -57,7 +66,13 @@ export default function EventOverviewPage() {
                 {event?.venue || 'Campus Venue'}
               </span>
               <span className="flex items-center gap-1.5 text-slate-600">
-                Part of <Link to={`/app/fests/${festId}/overview`} className="text-[#2563EB] font-bold hover:underline">{fest?.name}</Link>
+                Part of{' '}
+                <Link
+                  to={`/app/fests/${festId}/overview`}
+                  className="text-[#2563EB] font-bold hover:underline"
+                >
+                  {fest?.name}
+                </Link>
               </span>
             </div>
           </div>
@@ -72,19 +87,22 @@ export default function EventOverviewPage() {
               View Form ({2 + (event?.registrationFields?.length || 0)})
             </Button>
             <Link to={`/app/fests/${festId}/events`}>
-              <Button variant="secondary">
-                Back to Fest Events
-              </Button>
+              <Button variant="secondary">Back to Fest Events</Button>
             </Link>
           </div>
         </div>
       </div>
 
-      {/* Financial & Banking Inheritance Banner (Crucial Rule) */}
+      {/* Financial & Banking Inheritance Banner */}
       <div className="p-4 bg-blue-50/70 border border-blue-200/80 rounded-2xl text-xs text-blue-900 flex items-start gap-3">
         <Building2 className="w-4 h-4 text-[#2563EB] shrink-0 mt-0.5" />
         <div>
-          <span className="font-bold">Inherited Banking & Payouts:</span> This child event automatically routes all ticket sales into the bank account configured for <strong className="font-semibold">{fest?.name}</strong> ({fest?.bankDetails?.bankName} - {fest?.bankDetails?.accountNumber}). Child events inside a fest do not manage independent bank accounts, team, or settings tabs.
+          <span className="font-bold">Inherited Banking & Payouts:</span> This child event has no independent bank account and routes all ticket sales into the bank account configured for{' '}
+          <strong className="font-semibold">{fest?.name || 'parent fest'}</strong>{' '}
+          {fest?.bankDetails?.bankName
+            ? `(${fest.bankDetails.bankName} - ${fest.bankDetails.accountNumber})`
+            : '(not configured yet)'}
+          .
         </div>
       </div>
 
@@ -92,19 +110,19 @@ export default function EventOverviewPage() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
           label="Tickets Sold"
-          value={event?.metrics?.ticketsSold || attendees.length}
-          subtext={`Capacity: ${event?.metrics?.capacity || event?.capacity || 250}`}
+          value={event?.metrics?.ticketsSold ?? attendees.length}
+          subtext={`Capacity: ${event?.capacity || 'Unlimited'}`}
           icon={Ticket}
         />
         <StatCard
           label="Total Revenue"
-          value={formatCurrency(event?.metrics?.revenue || event?.revenue || 0)}
+          value={formatCurrency(event?.metrics?.revenue || 0)}
           subtext="Reconciled to parent fest"
           icon={IndianRupee}
         />
         <StatCard
           label="Total Orders"
-          value={event?.metrics?.ordersCount || orders.length}
+          value={event?.metrics?.ordersCount ?? orders.length}
           subtext="Completed bookings"
           icon={ShoppingBag}
         />
@@ -127,14 +145,14 @@ export default function EventOverviewPage() {
               <Ticket className="w-5 h-5" />
             </div>
             <h4 className="font-bold text-sm text-[#111827] group-hover:text-[#2563EB] transition-colors">
-              Ticket Tiers & Pricing ({tickets.length})
+              Ticket Tiers & Pricing
             </h4>
             <p className="text-xs text-[#64748B] mt-1">
-              Configure ticket tiers, pricing rules, early-bird limits, and attendee quotas.
+              Registration fee is currently {formatCurrency(event?.registrationFee || 0)}. Tier management UI preview.
             </p>
           </div>
           <div className="mt-4 pt-3 border-t border-slate-50 flex items-center justify-between text-xs font-semibold text-[#2563EB]">
-            <span>Manage Tickets</span>
+            <span>Open Tickets</span>
             <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
           </div>
         </Link>
@@ -172,7 +190,7 @@ export default function EventOverviewPage() {
               Registered Attendees ({attendees.length})
             </h4>
             <p className="text-xs text-[#64748B] mt-1">
-              Verify participant ticket codes and check attendees in at the venue.
+              Verify participant ticket codes and export attendee records.
             </p>
           </div>
           <div className="mt-4 pt-3 border-t border-slate-50 flex items-center justify-between text-xs font-semibold text-[#2563EB]">

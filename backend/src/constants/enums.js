@@ -19,7 +19,20 @@ const RegistrationStatus = Object.freeze({
   PENDING: 'PENDING',
   CONFIRMED: 'CONFIRMED',
   CANCELLED: 'CANCELLED',
-  REJECTED: 'REJECTED'
+  REJECTED: 'REJECTED',
+  EXPIRED: 'EXPIRED'
+});
+
+const FestMemberRole = Object.freeze({
+  EDITOR: 'EDITOR'
+});
+
+const PaymentStatus = Object.freeze({
+  CREATED: 'CREATED',
+  PENDING: 'PENDING',
+  SUCCESS: 'SUCCESS',
+  FAILED: 'FAILED',
+  REFUNDED: 'REFUNDED'
 });
 
 const RegistrationFieldType = Object.freeze({
@@ -37,6 +50,8 @@ const RegistrationFieldType = Object.freeze({
 module.exports = {
   EventStatus,
   EventCategory,
+  FestMemberRole,
   RegistrationStatus,
-  RegistrationFieldType
+  RegistrationFieldType,
+  PaymentStatus
 };

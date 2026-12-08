@@ -1,45 +1,46 @@
-import React, { useState, useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { 
-  Users, 
-  ShieldCheck, 
-  Calendar, 
-  ArrowRight, 
-  Lock, 
-  LogOut,
-  ExternalLink,
-  Clock,
-  Sparkles
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  ShieldCheck,
+  Calendar,
+  ArrowRight,
+  Lock,
+  LogOut
 } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
-import { mockDb } from '../../../data/mockData';
+import { organizerKeys, useEditorFestsQuery } from '../../../hooks/useOrganizerQueries';
+import { editorService } from '../../../services/editorService';
 import { getFestStatus, sortFestsByStatusAndDate } from '../../../utils/statusUtils';
 import StatusBadge from '../../../components/ui/StatusBadge';
-import Button from '../../../components/ui/Button';
 import Dropdown from '../../../components/ui/Dropdown';
 import ConfirmDialog from '../../../components/ui/ConfirmDialog';
 import EmptyState from '../../../components/ui/EmptyState';
 
 export default function EditorAccessPage() {
-  const { currentUser } = useAuth();
+  const { refreshUser } = useAuth();
+  const queryClient = useQueryClient();
   const [leaveTargetFest, setLeaveTargetFest] = useState(null);
-  const [dataVersion, setDataVersion] = useState(0);
 
-  // Strictly ONLY retrieve fests where the user is an Editor, NOT the owner/creator
-  const editorFests = useMemo(() => {
-    return sortFestsByStatusAndDate(mockDb.getEditorFestsForUser(currentUser?.id));
-  }, [currentUser?.id, currentUser?.editorFests, dataVersion]);
+  const { data: rawEditorFests = [], isLoading } = useEditorFestsQuery();
+
+  const editorFests = useMemo(
+    () => sortFestsByStatusAndDate(rawEditorFests),
+    [rawEditorFests]
+  );
+
+  const leaveMutation = useMutation({
+    mutationFn: (festId) => editorService.leaveFest(festId),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: organizerKeys.editorFests });
+      await refreshUser();
+      setLeaveTargetFest(null);
+    }
+  });
 
   const handleConfirmLeave = () => {
     if (!leaveTargetFest) return;
-    mockDb.leaveFestAsEditor(currentUser.id, leaveTargetFest.id);
-    
-    // Update in-memory user reference
-    if (currentUser?.editorFests) {
-      currentUser.editorFests = currentUser.editorFests.filter(id => id !== leaveTargetFest.id);
-    }
-    setDataVersion(v => v + 1);
-    setLeaveTargetFest(null);
+    leaveMutation.mutate(leaveTargetFest.id);
   };
 
   return (
@@ -51,9 +52,7 @@ export default function EditorAccessPage() {
             <ShieldCheck className="w-3.5 h-3.5" />
             <span>Editor Portal</span>
           </span>
-          <span className="text-xs text-[#64748B]">
-            Delegated Event Access
-          </span>
+          <span className="text-xs text-[#64748B]">Delegated Event Access</span>
         </div>
         <h2 className="text-xl sm:text-2xl font-bold text-[#111827] tracking-tight">
           External Editor Access
@@ -79,7 +78,11 @@ export default function EditorAccessPage() {
           </div>
         </div>
 
-        {editorFests.length === 0 ? (
+        {isLoading ? (
+          <div className="p-6 bg-white border border-[#E5EAF1] rounded-2xl text-xs text-[#64748B]">
+            Loading assigned fests...
+          </div>
+        ) : editorFests.length === 0 ? (
           <EmptyState
             title="No Delegated Editor Access"
             description="You do not have editor access to any fests created by other accounts. When an organizing committee invites your account to collaborate on their fest events, it will appear here."
@@ -95,7 +98,6 @@ export default function EditorAccessPage() {
                   className="bg-white border border-[#E5EAF1] rounded-2xl p-5 hover:border-emerald-300 hover:shadow-md transition-all flex flex-col justify-between group"
                 >
                   <div>
-                    {/* Top line badge & 3-dot dropdown */}
                     <div className="flex items-center justify-between gap-2 mb-2.5">
                       <div className="flex items-center gap-2">
                         <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
@@ -119,22 +121,21 @@ export default function EditorAccessPage() {
                     <h3 className="text-lg font-bold text-[#111827] group-hover:text-emerald-700 transition-colors">
                       {fest.name}
                     </h3>
-                    <p className="text-xs text-[#64748B] mt-1 line-clamp-1">
-                      {fest.tagline}
-                    </p>
+                    <p className="text-xs text-[#64748B] mt-1 line-clamp-1">{fest.tagline}</p>
 
                     <div className="mt-3 space-y-1 text-xs text-[#64748B]">
                       <div className="flex items-center gap-2">
                         <Calendar className="w-3.5 h-3.5 text-slate-400" />
-                        <span>{fest.startDate} to {fest.endDate}</span>
+                        <span>
+                          {fest.startDate || 'TBA'}
+                          {fest.endDate ? ` to ${fest.endDate}` : ''}
+                        </span>
                       </div>
                     </div>
                   </div>
 
                   <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between">
-                    <span className="text-xs text-slate-500 font-medium">
-                      Sub-Events List
-                    </span>
+                    <span className="text-xs text-slate-500 font-medium">Sub-Events List</span>
                     <Link
                       to={editorEventsUrl}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl shadow-xs transition-colors"
@@ -156,9 +157,9 @@ export default function EditorAccessPage() {
         onClose={() => setLeaveTargetFest(null)}
         onConfirm={handleConfirmLeave}
         title={`Leave Fest: ${leaveTargetFest?.name || ''}`}
-        message={`Are you sure you want to leave "${leaveTargetFest?.name}"? This will revoke your editor access to manage its sub-events. The fest and all its events will remain unaffected.`}
-        confirmText="Leave Fest"
-        danger
+        description={`Are you sure you want to leave "${leaveTargetFest?.name}"? This will revoke your editor access to manage its sub-events. The fest and all its events will remain unaffected.`}
+        confirmText={leaveMutation.isPending ? 'Leaving...' : 'Leave Fest'}
+        isLoading={leaveMutation.isPending}
       />
     </div>
   );

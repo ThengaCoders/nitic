@@ -84,7 +84,7 @@ export default function Sidebar({ onCloseMobile }) {
             <span className="w-2 h-2 rounded-full bg-emerald-500" />
             <span>Editor Access</span>
           </div>
-          <div className="text-[10px] text-[#64748B] mt-0.5 truncate">Logged in as {currentUser.name}</div>
+          <div className="text-[10px] text-[#64748B] mt-0.5 truncate">Logged in as {currentUser?.name || 'Editor'}</div>
         </div>
       </aside>
     );
@@ -225,7 +225,7 @@ export default function Sidebar({ onCloseMobile }) {
         </div>
 
         <div className="text-[11px] text-[#64748B] px-2 text-left">
-          NITIC Fest OS • {fest.bankDetails?.bankName} Linked
+          NITIC Fest OS • {fest.bankDetails?.bankName ? `${fest.bankDetails.bankName} Linked` : 'Bank Setup Pending'}
         </div>
       </aside>
     );
@@ -335,11 +335,11 @@ export default function Sidebar({ onCloseMobile }) {
       <div className="p-3 bg-[#F8FAFC] border border-[#E5EAF1] rounded-xl text-left">
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-full bg-[#2563EB] text-white flex items-center justify-center font-bold text-xs shrink-0">
-            {currentUser.avatar}
+            {currentUser?.avatar || 'U'}
           </div>
           <div className="overflow-hidden min-w-0">
-            <div className="text-xs font-bold text-[#111827] truncate">{currentUser.name}</div>
-            <div className="text-[10px] text-[#64748B] truncate">{currentUser.email}</div>
+            <div className="text-xs font-bold text-[#111827] truncate">{currentUser?.name}</div>
+            <div className="text-[10px] text-[#64748B] truncate">{currentUser?.email}</div>
           </div>
         </div>
       </div>

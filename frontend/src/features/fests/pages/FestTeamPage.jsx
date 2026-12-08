@@ -1,54 +1,63 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { 
-  Users, 
-  UserPlus, 
-  Shield, 
-  Trash2, 
-  Mail, 
-  Check, 
-  AlertCircle, 
-  Clock 
-} from 'lucide-react';
-import { mockDb } from '../../../data/mockData';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { UserPlus, Shield, Trash2, AlertCircle } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
+import {
+  organizerKeys,
+  useFestMembersQuery,
+  useFestQuery
+} from '../../../hooks/useOrganizerQueries';
+import { festService } from '../../../services/festService';
 import Button from '../../../components/ui/Button';
 import Modal from '../../../components/ui/Modal';
-import Badge from '../../../components/ui/Badge';
-import EmptyState from '../../../components/ui/EmptyState';
 
 export default function FestTeamPage() {
   const { festId } = useParams();
   const { currentUser } = useAuth();
-  const fest = mockDb.getFestById(festId);
-  const [editors, setEditors] = useState(() => mockDb.getEditorsByFest(festId));
+  const queryClient = useQueryClient();
+
+  const { data: fest } = useFestQuery(festId);
+  const { data: editors = [], isLoading } = useFestMembersQuery(festId);
+
   const [inviteModalOpen, setInviteModalOpen] = useState(false);
   const [inviteEmail, setInviteEmail] = useState('');
-  const [inviteName, setInviteName] = useState('');
   const [inviteRole, setInviteRole] = useState('Editor');
+  const [inviteError, setInviteError] = useState('');
+
+  const inviteMutation = useMutation({
+    mutationFn: (payload) => festService.inviteMember(festId, payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: organizerKeys.festMembers(festId) });
+      setInviteEmail('');
+      setInviteError('');
+      setInviteModalOpen(false);
+    },
+    onError: (err) => {
+      setInviteError(err?.message || 'Failed to add editor.');
+    }
+  });
+
+  const removeMutation = useMutation({
+    mutationFn: (memberId) => festService.removeMember(festId, memberId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: organizerKeys.festMembers(festId) });
+    }
+  });
 
   const handleInvite = (e) => {
     e.preventDefault();
-    if (!inviteEmail) return;
-
-    const newEd = mockDb.addEditorToFest(festId, {
-      name: inviteName || inviteEmail.split('@')[0],
-      email: inviteEmail,
-      role: inviteRole,
-    });
-    setEditors(mockDb.getEditorsByFest(festId));
-    setInviteEmail('');
-    setInviteName('');
-    setInviteModalOpen(false);
+    if (!inviteEmail.trim()) return;
+    setInviteError('');
+    inviteMutation.mutate({ email: inviteEmail.trim() });
   };
 
   const handleRemoveEditor = (editorId) => {
-    mockDb.removeEditorFromFest(festId, editorId);
-    setEditors(mockDb.getEditorsByFest(festId));
+    removeMutation.mutate(editorId);
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 text-left">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -68,7 +77,10 @@ export default function FestTeamPage() {
         <Button
           variant="primary"
           icon={<UserPlus className="w-4 h-4" />}
-          onClick={() => setInviteModalOpen(true)}
+          onClick={() => {
+            setInviteError('');
+            setInviteModalOpen(true);
+          }}
         >
           Invite Team Member
         </Button>
@@ -82,7 +94,7 @@ export default function FestTeamPage() {
             <span>Account Admin / Owner</span>
           </div>
           <p className="text-xs text-[#64748B] leading-relaxed">
-            Full control over Fest Overview, Bank Account configuration, Ticket payouts, Orders, Attendees, and inviting Team Members.
+            Full control over Fest Overview, Bank Account configuration, Orders, Attendees, and inviting Team Members.
           </p>
         </div>
         <div className="p-4 bg-white border border-[#E5EAF1] rounded-2xl">
@@ -91,7 +103,7 @@ export default function FestTeamPage() {
             <span>Fest Editor (Student Leads & Club Reps)</span>
           </div>
           <p className="text-xs text-[#64748B] leading-relaxed">
-            Restricted access exclusively to the Fest Events management page to create competitions, update schedules, and view registration numbers.
+            Restricted access exclusively to Fest Events management to create, update, and delete sub-events.
           </p>
         </div>
       </div>
@@ -108,57 +120,58 @@ export default function FestTeamPage() {
           <div className="p-4 flex items-center justify-between">
             <div className="flex items-center gap-3">
               <div className="w-9 h-9 rounded-full bg-[#163B78] text-white flex items-center justify-center font-bold text-xs">
-                {currentUser?.avatar || 'RS'}
+                {currentUser?.avatar || 'U'}
               </div>
               <div>
                 <div className="text-sm font-bold text-[#111827] flex items-center gap-2">
-                  <span>{currentUser?.name || 'Rohan Sharma'}</span>
+                  <span>{currentUser?.name}</span>
                   <span className="text-[10px] font-bold uppercase bg-blue-50 text-[#2563EB] px-2 py-0.5 rounded border border-blue-100">
                     Fest Creator
                   </span>
                 </div>
-                <div className="text-xs text-[#64748B]">{currentUser?.email || 'rohan.admin@nitc.ac.in'}</div>
+                <div className="text-xs text-[#64748B]">{currentUser?.email}</div>
               </div>
             </div>
-            <div className="text-xs text-slate-400 font-medium">Organizer</div>
+            <div className="text-xs text-slate-400 font-medium">Owner</div>
           </div>
 
-          {/* Editors list */}
-          {editors.map((member) => (
-            <div key={member.id} className="p-4 flex items-center justify-between hover:bg-slate-50/70 transition-colors">
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center font-bold text-xs">
-                  {member.name.charAt(0)}
-                </div>
-                <div>
-                  <div className="text-sm font-bold text-[#111827] flex items-center gap-2">
-                    <span>{member.name}</span>
-                    <span className="text-[10px] font-bold uppercase bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded border border-emerald-100">
-                      {member.role || 'Editor'}
-                    </span>
-                    {member.status === 'Pending' && (
-                      <span className="text-[10px] font-bold uppercase bg-amber-50 text-amber-700 px-2 py-0.5 rounded border border-amber-200 flex items-center gap-1">
-                        <Clock className="w-2.5 h-2.5" />
-                        Pending Invite
-                      </span>
-                    )}
+          {isLoading ? (
+            <div className="p-4 text-xs text-[#64748B]">Loading team members...</div>
+          ) : (
+            editors.map((member) => (
+              <div
+                key={member.id}
+                className="p-4 flex items-center justify-between hover:bg-slate-50/70 transition-colors"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center font-bold text-xs">
+                    {(member.name || 'E').charAt(0).toUpperCase()}
                   </div>
-                  <div className="text-xs text-[#64748B]">{member.email}</div>
+                  <div>
+                    <div className="text-sm font-bold text-[#111827] flex items-center gap-2">
+                      <span>{member.name}</span>
+                      <span className="text-[10px] font-bold uppercase bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded border border-emerald-100">
+                        {member.role || 'Editor'}
+                      </span>
+                    </div>
+                    <div className="text-xs text-[#64748B]">{member.email}</div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveEditor(member.id)}
+                    disabled={removeMutation.isPending}
+                    className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                    title="Remove Member"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
                 </div>
               </div>
-
-              <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => handleRemoveEditor(member.id)}
-                  className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
-                  title="Remove Member"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-          ))}
+            ))
+          )}
         </div>
       </div>
 
@@ -166,27 +179,20 @@ export default function FestTeamPage() {
       <Modal
         isOpen={inviteModalOpen}
         onClose={() => setInviteModalOpen(false)}
-        title={`Invite Team Member to ${fest?.name || 'Fest'}`}
-        subtitle="Invited members will receive an access link to manage events."
+        title={`Add Editor to ${fest?.name || 'Fest'}`}
+        subtitle="Enter the email of a registered NITIC organizer account to grant Editor access."
       >
         <form onSubmit={handleInvite} className="space-y-4 text-left">
-          <div>
-            <label className="block text-xs font-semibold text-[#111827] mb-1">
-              Member Name
-            </label>
-            <input
-              type="text"
-              required
-              value={inviteName}
-              onChange={(e) => setInviteName(e.target.value)}
-              placeholder="e.g. Ananya Sen (Event Coordinator)"
-              className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#E5EAF1] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
-            />
-          </div>
+          {inviteError && (
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{inviteError}</span>
+            </div>
+          )}
 
           <div>
             <label className="block text-xs font-semibold text-[#111827] mb-1">
-              Email Address *
+              Registered Email Address *
             </label>
             <input
               type="email"
@@ -199,9 +205,7 @@ export default function FestTeamPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[#111827] mb-1">
-              Assigned Role
-            </label>
+            <label className="block text-xs font-semibold text-[#111827] mb-1">Assigned Role</label>
             <select
               value={inviteRole}
               onChange={(e) => setInviteRole(e.target.value)}
@@ -210,20 +214,16 @@ export default function FestTeamPage() {
               <option value="Editor">Fest Editor (Manage Events only)</option>
             </select>
             <p className="text-[11px] text-[#64748B] mt-1.5">
-              Editors can only access and update the events list for this specific fest.
+              Editors can only create, edit, and delete events inside this fest.
             </p>
           </div>
 
           <div className="pt-3 border-t border-[#E5EAF1] flex items-center justify-end gap-2.5">
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => setInviteModalOpen(false)}
-            >
+            <Button type="button" variant="secondary" onClick={() => setInviteModalOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit" variant="primary">
-              Send Invite
+            <Button type="submit" variant="primary" disabled={inviteMutation.isPending}>
+              {inviteMutation.isPending ? 'Adding...' : 'Add Editor'}
             </Button>
           </div>
         </form>

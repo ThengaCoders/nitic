@@ -1,19 +1,23 @@
 import { useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { 
-  Calendar, 
-  MapPin, 
-  Ticket, 
-  ShoppingBag, 
-  UserCheck, 
-  IndianRupee, 
+import {
+  Calendar,
+  MapPin,
+  Ticket,
+  ShoppingBag,
+  UserCheck,
+  IndianRupee,
   Settings,
   Building2,
   ChevronRight,
   Clock,
   ClipboardList
 } from 'lucide-react';
-import { mockDb } from '../../../data/mockData';
+import {
+  useStandaloneEventAttendeesQuery,
+  useStandaloneEventOrdersQuery,
+  useStandaloneEventQuery
+} from '../../../hooks/useOrganizerQueries';
 import { formatCurrency } from '../../../utils/formatCurrency';
 import { formatDate } from '../../../utils/formatDate';
 import { getEventCategoryLabel, getEventDisplayStatus } from '../../../utils/statusUtils';
@@ -25,10 +29,18 @@ import Button from '../../../components/ui/Button';
 export default function StandaloneOverviewPage() {
   const { eventId } = useParams();
   const [formViewerOpen, setFormViewerOpen] = useState(false);
-  const event = mockDb.getStandaloneEventById(eventId);
-  const tickets = mockDb.getTicketsByEventId(eventId);
-  const orders = mockDb.getOrdersByEventId(eventId);
-  const attendees = mockDb.getAttendeesByEventId(eventId);
+
+  const { data: event, isLoading } = useStandaloneEventQuery(eventId);
+  const { data: orders = [] } = useStandaloneEventOrdersQuery(eventId);
+  const { data: attendees = [] } = useStandaloneEventAttendeesQuery(eventId);
+
+  if (isLoading) {
+    return (
+      <div className="p-8 bg-white border border-[#E5EAF1] rounded-2xl text-center text-xs text-[#64748B]">
+        Loading standalone event overview...
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 text-left">
@@ -62,7 +74,9 @@ export default function StandaloneOverviewPage() {
               </span>
               <span className="flex items-center gap-1.5 text-emerald-700 font-semibold bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100">
                 <Building2 className="w-3.5 h-3.5" />
-                {event?.bankDetails?.bankName ? `Direct Bank: ${event.bankDetails.bankName}` : 'Bank Setup Required'}
+                {event?.bankDetails?.bankName
+                  ? `Direct Bank: ${event.bankDetails.bankName}`
+                  : 'Bank Setup Required'}
               </span>
             </div>
           </div>
@@ -89,19 +103,19 @@ export default function StandaloneOverviewPage() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
           label="Tickets Sold"
-          value={event?.metrics?.totalTicketsSold || attendees.length}
-          subtext={`Capacity: ${event?.capacity || 200}`}
+          value={event?.metrics?.totalTicketsSold ?? attendees.length}
+          subtext={`Capacity: ${event?.capacity || 'Unlimited'}`}
           icon={Ticket}
         />
         <StatCard
           label="Total Revenue"
-          value={formatCurrency(event?.metrics?.totalRevenue || event?.revenue || 0)}
+          value={formatCurrency(event?.metrics?.totalRevenue || 0)}
           subtext="Direct bank reconciliation"
           icon={IndianRupee}
         />
         <StatCard
           label="Total Orders"
-          value={event?.metrics?.totalOrders || orders.length}
+          value={event?.metrics?.totalOrders ?? orders.length}
           subtext="Confirmed registrations"
           icon={ShoppingBag}
         />
@@ -124,14 +138,14 @@ export default function StandaloneOverviewPage() {
               <Ticket className="w-5 h-5" />
             </div>
             <h4 className="font-bold text-sm text-[#111827] group-hover:text-[#2563EB] transition-colors">
-              Tickets & Pricing ({tickets.length})
+              Tickets & Pricing
             </h4>
             <p className="text-xs text-[#64748B] mt-1">
-              Manage ticket categories, pricing, registration limits, and early-bird passes.
+              Registration fee is {formatCurrency(event?.registrationFee || 0)}. Tier management UI preview.
             </p>
           </div>
           <div className="mt-4 pt-3 border-t border-slate-50 flex items-center justify-between text-xs font-semibold text-[#2563EB]">
-            <span>Manage Tickets</span>
+            <span>Open Tickets</span>
             <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
           </div>
         </Link>
