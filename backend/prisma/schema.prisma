@@ -88,16 +88,18 @@ model AuthAccount {
 // FESTS
 
 model Fest {
-  id        String    @id @default(uuid()) @db.Uuid
-  ownerId   String    @db.Uuid
-  name      String
-  tagline   String?
-  startDate DateTime? @db.Timestamptz(3)
-  endDate   DateTime? @db.Timestamptz(3)
+  id            String    @id @default(uuid()) @db.Uuid
+  ownerId       String    @db.Uuid
+  bankDetailsId String?   @unique @db.Uuid
+  name          String
+  tagline       String?
+  startDate     DateTime? @db.Timestamptz(3)
+  endDate       DateTime? @db.Timestamptz(3)
 
-  owner   User        @relation("FestOwner", fields: [ownerId], references: [id])
-  members FestMember[]
-  events  Event[]
+  owner       User         @relation("FestOwner", fields: [ownerId], references: [id])
+  bankDetails BankDetails? @relation(fields: [bankDetailsId], references: [id], onDelete: SetNull)
+  members     FestMember[]
+  events      Event[]
 
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
@@ -120,29 +122,48 @@ model FestMember {
   @@index([userId])
 }
 
+// BANKING DETAILS
+
+model BankDetails {
+  id            String  @id @default(uuid()) @db.Uuid
+  accountHolder String
+  bankName      String
+  accountNumber String
+  ifsc          String
+  upiId         String?
+
+  fest  Fest?
+  event Event?
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+}
+
 // EVENTS
 
 model Event {
-  id          String        @id @default(uuid()) @db.Uuid
-  festId      String?       @db.Uuid
-  createdById String        @db.Uuid
-  name        String
-  description String?
-  category    EventCategory @default(OTHERS)
-  venue       String?
-  date        DateTime?     @db.Date
-  time        String?
+  id            String        @id @default(uuid()) @db.Uuid
+  festId        String?       @db.Uuid
+  createdById   String        @db.Uuid
+  bankDetailsId String?       @unique @db.Uuid
+  name          String
+  description   String?
+  category      EventCategory @default(OTHERS)
+  venue         String?
+  date          DateTime?     @db.Date
+  time          String?
 
   registrationStartAt DateTime? @db.Timestamptz(3)
   registrationEndAt   DateTime? @db.Timestamptz(3)
 
   capacity        Int?
-  holdMinutes Int @default(15)
-  registrationFee Decimal   @default(0) @db.Decimal(10, 2)
+  holdMinutes     Int         @default(15)
+  registrationFee Decimal     @default(0) @db.Decimal(10, 2)
   status          EventStatus @default(DRAFT)
 
-  fest      Fest? @relation(fields: [festId], references: [id], onDelete: Restrict)
-  createdBy User  @relation("EventCreator", fields: [createdById], references: [id])
+  fest        Fest?        @relation(fields: [festId], references: [id], onDelete: Restrict)
+  createdBy   User         @relation("EventCreator", fields: [createdById], references: [id])
+  bankDetails BankDetails? @relation(fields: [bankDetailsId], references: [id], onDelete: SetNull)
 
   registrationFields RegistrationField[]
   registrations      Registration[]
