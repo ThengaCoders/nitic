@@ -1,5 +1,6 @@
 const crypto = require('crypto');
 const prisma = require('../db/prisma');
+const GRACE_MS = 5 * 60 * 1000; //buffer time
 const { EventStatus, RegistrationStatus } = require('../constants/enums');
 
 // ID columns are UUIDs. Prisma throws if it gets anything else,
@@ -22,7 +23,7 @@ function countHeldSeats(client, eventId, excludeRegistrationId) {
       ...(excludeRegistrationId && { id: { not: excludeRegistrationId } }),
       OR: [
         { status: RegistrationStatus.CONFIRMED },
-        { status: RegistrationStatus.PENDING, expiresAt: { gt: new Date() } },
+        { status: RegistrationStatus.PENDING, expiresAt: { gt: new Date(Date.now() - GRACE_MS) } },
       ],
     },
   });
@@ -225,4 +226,5 @@ module.exports = {
   getRegistrationFields,
   createRegistration,
   ticketService,
+  countHeldSeats
 };
