@@ -1158,9 +1158,27 @@
       const buttonColor = script.getAttribute('data-button-color') || '#2563eb';
       const buttonSize = script.getAttribute('data-button-size') || 'md';
 
-      let mountElement = target ? document.getElementById(target) : null;
-      if (!mountElement && !target && script.parentNode) {
+      let mountElement = null;
+      if (target) {
+        if (script.parentNode && typeof script.parentNode.querySelectorAll === 'function') {
+          const siblings = script.parentNode.querySelectorAll('[id]');
+          for (let i = 0; i < siblings.length; i += 1) {
+            if (siblings[i].id === target) {
+              mountElement = siblings[i];
+              break;
+            }
+          }
+        }
+        if (!mountElement) {
+          mountElement = document.getElementById(target);
+        }
+      }
+
+      if (!mountElement && script.parentNode) {
         mountElement = document.createElement('div');
+        if (target) {
+          mountElement.id = target;
+        }
         script.parentNode.insertBefore(mountElement, script);
       }
 

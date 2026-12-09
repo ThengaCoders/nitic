@@ -71,6 +71,21 @@ body {
   font-style: italic;
 }
 
+.mount-status {
+  font-size: 0.8rem;
+  color: #4b5563;
+  margin-left: 8px;
+}
+
+.mount-error {
+  font-size: 0.8rem;
+  color: #b91c1c;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 6px;
+  padding: 6px 10px;
+}
+
 .snippet-box {
   border-top: 1px solid #e5e7eb;
   padding-top: 12px;
