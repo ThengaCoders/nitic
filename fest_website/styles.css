@@ -5,74 +5,110 @@
 body {
   margin: 0;
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  background: #f4f6f8;
+  background: #f5f7fa;
   color: #111827;
   padding: 24px 16px 48px;
 }
 
-.site-header {
-  max-width: 1100px;
+.fest-header {
+  max-width: 1120px;
   margin: 0 auto 24px;
   padding-bottom: 16px;
   border-bottom: 1px solid #d1d5db;
 }
 
-.site-header h1 {
-  margin: 0 0 6px;
-  font-size: 1.85rem;
+.fest-header h1 {
+  margin: 0 0 4px;
+  font-size: 1.9rem;
 }
 
-.site-header p {
+.fest-header p {
   margin: 0;
   color: #4b5563;
   font-size: 0.95rem;
 }
 
-.events-container {
-  max-width: 1100px;
+.events-grid {
+  max-width: 1120px;
   margin: 0 auto;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
   gap: 20px;
+  align-items: start;
 }
 
 .event-card {
   background: #ffffff;
   border: 1px solid #d1d5db;
   border-radius: 10px;
-  padding: 16px;
+  padding: 18px;
   display: flex;
   flex-direction: column;
   gap: 14px;
 }
 
-.event-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 10px;
-  border-bottom: 1px solid #e5e7eb;
-  padding-bottom: 12px;
+.event-info h2 {
+  margin: 0 0 4px;
+  font-size: 1.2rem;
 }
 
-.event-header h2 {
+.event-desc {
   margin: 0;
-  font-size: 1.15rem;
-}
-
-.event-subtitle {
-  font-size: 0.8rem;
+  font-size: 0.85rem;
   color: #6b7280;
 }
 
-.event-actions {
+.widget-mount {
+  min-height: 44px;
   display: flex;
-  gap: 6px;
+  align-items: center;
   flex-wrap: wrap;
 }
 
+.mount-empty {
+  font-size: 0.82rem;
+  color: #9ca3af;
+  font-style: italic;
+}
+
+.snippet-box {
+  border-top: 1px solid #e5e7eb;
+  padding-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.snippet-box label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #374151;
+}
+
+.snippet-box textarea {
+  width: 100%;
+  padding: 8px 10px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.78rem;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  resize: vertical;
+  background: #f9fafb;
+}
+
+.snippet-box textarea:focus {
+  outline: none;
+  border-color: #2563eb;
+  background: #ffffff;
+}
+
+.snippet-actions {
+  display: flex;
+  gap: 8px;
+}
+
 .btn {
-  padding: 6px 11px;
+  padding: 7px 12px;
   border-radius: 6px;
   border: 1px solid transparent;
   font-size: 0.82rem;
@@ -97,103 +133,4 @@ body {
 
 .btn-secondary:hover {
   background: #e5e7eb;
-}
-
-.widget-stage {
-  min-height: 140px;
-  border: 1px dashed #cbd5e1;
-  border-radius: 8px;
-  background: #f9fafb;
-  overflow: hidden;
-}
-
-.widget-placeholder {
-  padding: 28px 16px;
-  text-align: center;
-  color: #6b7280;
-  font-size: 0.88rem;
-  line-height: 1.5;
-}
-
-.widget-frame {
-  width: 100%;
-  border: none;
-  display: block;
-  min-height: 180px;
-  background: transparent;
-}
-
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
-  background: rgba(15, 23, 42, 0.55);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-  z-index: 1000;
-}
-
-.modal-backdrop.hidden {
-  display: none;
-}
-
-.modal-box {
-  background: #ffffff;
-  width: 100%;
-  max-width: 640px;
-  border-radius: 10px;
-  padding: 18px;
-  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.15);
-}
-
-.modal-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 8px;
-}
-
-.modal-header h3 {
-  margin: 0;
-  font-size: 1.05rem;
-}
-
-.close-btn {
-  background: none;
-  border: none;
-  font-size: 1.4rem;
-  line-height: 1;
-  cursor: pointer;
-  color: #6b7280;
-}
-
-.modal-hint {
-  margin: 0 0 10px;
-  font-size: 0.85rem;
-  color: #4b5563;
-}
-
-#html-editor-textarea {
-  width: 100%;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 0.82rem;
-  padding: 10px;
-  border: 1px solid #d1d5db;
-  border-radius: 6px;
-  resize: vertical;
-}
-
-.modal-footer {
-  margin-top: 12px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.modal-footer-right {
-  display: flex;
-  gap: 8px;
 }

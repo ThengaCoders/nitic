@@ -7,87 +7,85 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <header class="site-header">
-    <h1>Thenga Tathva Fest</h1>
-    <p>Simple event widget testing page</p>
-  </header>
-
-  <main class="events-container">
-    <section class="event-card" data-slot="1">
-      <div class="event-header">
-        <div>
-          <h2>Event 1</h2>
-          <span class="event-subtitle">Test Slot 1</span>
-        </div>
-        <div class="event-actions">
-          <button type="button" class="btn btn-primary edit-html-btn" data-slot="1">
-            Edit Inner HTML
-          </button>
-          <button type="button" class="btn btn-secondary reset-html-btn" data-slot="1">
-            Clear
-          </button>
-        </div>
-      </div>
-      <div class="widget-stage" id="stage-1"></div>
-    </section>
-
-    <section class="event-card" data-slot="2">
-      <div class="event-header">
-        <div>
-          <h2>Event 2</h2>
-          <span class="event-subtitle">Test Slot 2</span>
-        </div>
-        <div class="event-actions">
-          <button type="button" class="btn btn-primary edit-html-btn" data-slot="2">
-            Edit Inner HTML
-          </button>
-          <button type="button" class="btn btn-secondary reset-html-btn" data-slot="2">
-            Clear
-          </button>
-        </div>
-      </div>
-      <div class="widget-stage" id="stage-2"></div>
-    </section>
-
-    <section class="event-card" data-slot="3">
-      <div class="event-header">
-        <div>
-          <h2>Event 3</h2>
-          <span class="event-subtitle">Test Slot 3</span>
-        </div>
-        <div class="event-actions">
-          <button type="button" class="btn btn-primary edit-html-btn" data-slot="3">
-            Edit Inner HTML
-          </button>
-          <button type="button" class="btn btn-secondary reset-html-btn" data-slot="3">
-            Clear
-          </button>
-        </div>
-      </div>
-      <div class="widget-stage" id="stage-3"></div>
-    </section>
-  </main>
-
-  <!-- Edit Inner HTML Modal -->
-  <div id="html-editor-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-    <div class="modal-box">
-      <div class="modal-header">
-        <h3 id="modal-title">Edit Widget Inner HTML</h3>
-        <button type="button" id="close-modal-btn" class="close-btn" aria-label="Close">&times;</button>
-      </div>
-      <p class="modal-hint">
-        Paste or edit the widget embed HTML snippet below and click <strong>Apply</strong>.
-      </p>
-      <textarea id="html-editor-textarea" rows="10" spellcheck="false"></textarea>
-      <div class="modal-footer">
-        <button type="button" id="insert-template-btn" class="btn btn-secondary">Insert Template</button>
-        <div class="modal-footer-right">
-          <button type="button" id="cancel-modal-btn" class="btn btn-secondary">Cancel</button>
-          <button type="button" id="apply-html-btn" class="btn btn-primary">Apply</button>
-        </div>
+  <header class="fest-header">
+    <div class="fest-header-inner">
+      <div>
+        <h1>Thenga Tathva Fest</h1>
+        <p>Annual Tech &amp; Cultural Fest</p>
       </div>
     </div>
-  </div>
+  </header>
+
+  <main class="events-grid">
+    <article class="event-card" data-slot="1">
+      <div class="event-info">
+        <h2>Event 1</h2>
+        <p class="event-desc">Paste an event embed snippet below to render its registration button.</p>
+      </div>
+
+      <div class="widget-mount" id="mount-1"></div>
+
+      <div class="snippet-box">
+        <label for="input-1">Custom Code Snippet (Inner HTML)</label>
+        <textarea
+          id="input-1"
+          rows="5"
+          spellcheck="false"
+          placeholder="Paste generated widget HTML snippet here..."
+        ></textarea>
+        <div class="snippet-actions">
+          <button type="button" class="btn btn-primary apply-btn" data-slot="1">Apply Snippet</button>
+          <button type="button" class="btn btn-secondary clear-btn" data-slot="1">Clear</button>
+        </div>
+      </div>
+    </article>
+
+    <article class="event-card" data-slot="2">
+      <div class="event-info">
+        <h2>Event 2</h2>
+        <p class="event-desc">Paste an event embed snippet below to render its registration button.</p>
+      </div>
+
+      <div class="widget-mount" id="mount-2"></div>
+
+      <div class="snippet-box">
+        <label for="input-2">Custom Code Snippet (Inner HTML)</label>
+        <textarea
+          id="input-2"
+          rows="5"
+          spellcheck="false"
+          placeholder="Paste generated widget HTML snippet here..."
+        ></textarea>
+        <div class="snippet-actions">
+          <button type="button" class="btn btn-primary apply-btn" data-slot="2">Apply Snippet</button>
+          <button type="button" class="btn btn-secondary clear-btn" data-slot="2">Clear</button>
+        </div>
+      </div>
+    </article>
+
+    <article class="event-card" data-slot="3">
+      <div class="event-info">
+        <h2>Event 3</h2>
+        <p class="event-desc">Paste an event embed snippet below to render its registration button.</p>
+      </div>
+
+      <div class="widget-mount" id="mount-3"></div>
+
+      <div class="snippet-box">
+        <label for="input-3">Custom Code Snippet (Inner HTML)</label>
+        <textarea
+          id="input-3"
+          rows="5"
+          spellcheck="false"
+          placeholder="Paste generated widget HTML snippet here..."
+        ></textarea>
+        <div class="snippet-actions">
+          <button type="button" class="btn btn-primary apply-btn" data-slot="3">Apply Snippet</button>
+          <button type="button" class="btn btn-secondary clear-btn" data-slot="3">Clear</button>
+        </div>
+      </div>
+    </article>
+  </main>
 
   <script src="script.js"></script>
 </body>
