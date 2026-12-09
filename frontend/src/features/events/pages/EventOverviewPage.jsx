@@ -9,7 +9,8 @@ import {
   IndianRupee,
   Building2,
   ChevronRight,
-  ClipboardList
+  ClipboardList,
+  Code2
 } from 'lucide-react';
 import {
   useFestEventAttendeesQuery,
@@ -20,6 +21,7 @@ import {
 import { formatCurrency } from '../../../utils/formatCurrency';
 import { getEventCategoryLabel, getEventDisplayStatus } from '../../../utils/statusUtils';
 import RegistrationFormViewerModal from '../../../components/events/RegistrationFormViewerModal';
+import EmbedCodeModal from '../../../components/events/EmbedCodeModal';
 import StatCard from '../../../components/ui/StatCard';
 import StatusBadge from '../../../components/ui/StatusBadge';
 import Button from '../../../components/ui/Button';
@@ -27,6 +29,7 @@ import Button from '../../../components/ui/Button';
 export default function EventOverviewPage() {
   const { festId, eventId } = useParams();
   const [formViewerOpen, setFormViewerOpen] = useState(false);
+  const [embedCodeOpen, setEmbedCodeOpen] = useState(false);
 
   const { data: fest } = useFestQuery(festId);
   const { data: event, isLoading } = useFestEventQuery(festId, eventId);
@@ -78,6 +81,15 @@ export default function EventOverviewPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              icon={Code2}
+              onClick={() => setEmbedCodeOpen(true)}
+            >
+              Generate Code
+            </Button>
             <Button
               type="button"
               variant="secondary"
@@ -203,6 +215,12 @@ export default function EventOverviewPage() {
       <RegistrationFormViewerModal
         isOpen={formViewerOpen}
         onClose={() => setFormViewerOpen(false)}
+        event={event}
+      />
+
+      <EmbedCodeModal
+        isOpen={embedCodeOpen}
+        onClose={() => setEmbedCodeOpen(false)}
         event={event}
       />
     </div>

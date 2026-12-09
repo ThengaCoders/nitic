@@ -11,7 +11,8 @@ import {
   Building2,
   ChevronRight,
   Clock,
-  ClipboardList
+  ClipboardList,
+  Code2
 } from 'lucide-react';
 import {
   useStandaloneEventAttendeesQuery,
@@ -22,6 +23,7 @@ import { formatCurrency } from '../../../utils/formatCurrency';
 import { formatDate } from '../../../utils/formatDate';
 import { getEventCategoryLabel, getEventDisplayStatus } from '../../../utils/statusUtils';
 import RegistrationFormViewerModal from '../../../components/events/RegistrationFormViewerModal';
+import EmbedCodeModal from '../../../components/events/EmbedCodeModal';
 import StatCard from '../../../components/ui/StatCard';
 import StatusBadge from '../../../components/ui/StatusBadge';
 import Button from '../../../components/ui/Button';
@@ -29,6 +31,7 @@ import Button from '../../../components/ui/Button';
 export default function StandaloneOverviewPage() {
   const { eventId } = useParams();
   const [formViewerOpen, setFormViewerOpen] = useState(false);
+  const [embedCodeOpen, setEmbedCodeOpen] = useState(false);
 
   const { data: event, isLoading } = useStandaloneEventQuery(eventId);
   const { data: orders = [] } = useStandaloneEventOrdersQuery(eventId);
@@ -82,6 +85,15 @@ export default function StandaloneOverviewPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              icon={Code2}
+              onClick={() => setEmbedCodeOpen(true)}
+            >
+              Generate Code
+            </Button>
             <Button
               type="button"
               variant="secondary"
@@ -196,6 +208,12 @@ export default function StandaloneOverviewPage() {
       <RegistrationFormViewerModal
         isOpen={formViewerOpen}
         onClose={() => setFormViewerOpen(false)}
+        event={event}
+      />
+
+      <EmbedCodeModal
+        isOpen={embedCodeOpen}
+        onClose={() => setEmbedCodeOpen(false)}
         event={event}
       />
     </div>

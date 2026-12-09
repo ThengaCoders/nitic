@@ -13,7 +13,8 @@ import {
   Edit,
   Lock,
   ClipboardList,
-  AlertCircle
+  AlertCircle,
+  Code2
 } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import {
@@ -34,6 +35,7 @@ import {
 import EventFormFields from '../../../components/events/EventFormFields';
 import RegistrationFormBuilder from '../../../components/events/RegistrationFormBuilder';
 import RegistrationFormViewerModal from '../../../components/events/RegistrationFormViewerModal';
+import EmbedCodeModal from '../../../components/events/EmbedCodeModal';
 import {
   createDefaultEventFormData,
   prepareEventPayload
@@ -69,6 +71,7 @@ export default function FestEventsPage() {
   const [deleteEventTarget, setDeleteEventTarget] = useState(null);
   const [editEventTarget, setEditEventTarget] = useState(null);
   const [formViewerEvent, setFormViewerEvent] = useState(null);
+  const [embedCodeEvent, setEmbedCodeEvent] = useState(null);
   const [modalError, setModalError] = useState('');
 
   const [formData, setFormData] = useState(() =>
@@ -291,6 +294,11 @@ export default function FestEventsPage() {
                     onClick: () => setFormViewerEvent(item)
                   },
                   {
+                    label: 'Generate Code',
+                    icon: Code2,
+                    onClick: () => setEmbedCodeEvent(item)
+                  },
+                  {
                     label: 'Edit Event Details',
                     icon: Edit,
                     onClick: () => handleOpenEditModal(item)
@@ -313,6 +321,11 @@ export default function FestEventsPage() {
                     label: 'View Registration Form',
                     icon: ClipboardList,
                     onClick: () => setFormViewerEvent(item)
+                  },
+                  {
+                    label: 'Generate Code',
+                    icon: Code2,
+                    onClick: () => setEmbedCodeEvent(item)
                   },
                   {
                     label: 'Manage Tickets',
@@ -397,17 +410,31 @@ export default function FestEventsPage() {
                   </div>
 
                   <div className="flex items-center justify-between pt-2 border-t border-slate-50 gap-2">
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setFormViewerEvent(item);
-                      }}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-slate-50 hover:bg-blue-50 text-[#64748B] hover:text-[#2563EB] border border-slate-200 hover:border-blue-200 transition-colors cursor-pointer"
-                    >
-                      <ClipboardList className="w-3 h-3" />
-                      <span>View Form ({2 + (item.registrationFields?.length || 0)})</span>
-                    </button>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setFormViewerEvent(item);
+                        }}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-slate-50 hover:bg-blue-50 text-[#64748B] hover:text-[#2563EB] border border-slate-200 hover:border-blue-200 transition-colors cursor-pointer"
+                      >
+                        <ClipboardList className="w-3 h-3" />
+                        <span>View Form ({2 + (item.registrationFields?.length || 0)})</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setEmbedCodeEvent(item);
+                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-slate-50 hover:bg-blue-50 text-[#64748B] hover:text-[#2563EB] border border-slate-200 hover:border-blue-200 transition-colors cursor-pointer"
+                      >
+                        <Code2 className="w-3 h-3" />
+                        <span>Generate Code</span>
+                      </button>
+                    </div>
 
                     {isEditor ? (
                       <button
@@ -511,6 +538,13 @@ export default function FestEventsPage() {
         isOpen={!!formViewerEvent}
         onClose={() => setFormViewerEvent(null)}
         event={formViewerEvent}
+      />
+
+      {/* Embed Widget Code Snippet Modal */}
+      <EmbedCodeModal
+        isOpen={!!embedCodeEvent}
+        onClose={() => setEmbedCodeEvent(null)}
+        event={embedCodeEvent}
       />
     </div>
   );

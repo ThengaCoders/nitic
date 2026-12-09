@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Thenga Tathva Fest</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <h1>Thenga Tathva Fest</h1>
+    <p>Simple event widget testing page</p>
+  </header>
+
+  <main class="events-container">
+    <section class="event-card" data-slot="1">
+      <div class="event-header">
+        <div>
+          <h2>Event 1</h2>
+          <span class="event-subtitle">Test Slot 1</span>
+        </div>
+        <div class="event-actions">
+          <button type="button" class="btn btn-primary edit-html-btn" data-slot="1">
+            Edit Inner HTML
+          </button>
+          <button type="button" class="btn btn-secondary reset-html-btn" data-slot="1">
+            Clear
+          </button>
+        </div>
+      </div>
+      <div class="widget-stage" id="stage-1"></div>
+    </section>
+
+    <section class="event-card" data-slot="2">
+      <div class="event-header">
+        <div>
+          <h2>Event 2</h2>
+          <span class="event-subtitle">Test Slot 2</span>
+        </div>
+        <div class="event-actions">
+          <button type="button" class="btn btn-primary edit-html-btn" data-slot="2">
+            Edit Inner HTML
+          </button>
+          <button type="button" class="btn btn-secondary reset-html-btn" data-slot="2">
+            Clear
+          </button>
+        </div>
+      </div>
+      <div class="widget-stage" id="stage-2"></div>
+    </section>
+
+    <section class="event-card" data-slot="3">
+      <div class="event-header">
+        <div>
+          <h2>Event 3</h2>
+          <span class="event-subtitle">Test Slot 3</span>
+        </div>
+        <div class="event-actions">
+          <button type="button" class="btn btn-primary edit-html-btn" data-slot="3">
+            Edit Inner HTML
+          </button>
+          <button type="button" class="btn btn-secondary reset-html-btn" data-slot="3">
+            Clear
+          </button>
+        </div>
+      </div>
+      <div class="widget-stage" id="stage-3"></div>
+    </section>
+  </main>
+
+  <!-- Edit Inner HTML Modal -->
+  <div id="html-editor-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 id="modal-title">Edit Widget Inner HTML</h3>
+        <button type="button" id="close-modal-btn" class="close-btn" aria-label="Close">&times;</button>
+      </div>
+      <p class="modal-hint">
+        Paste or edit the widget embed HTML snippet below and click <strong>Apply</strong>.
+      </p>
+      <textarea id="html-editor-textarea" rows="10" spellcheck="false"></textarea>
+      <div class="modal-footer">
+        <button type="button" id="insert-template-btn" class="btn btn-secondary">Insert Template</button>
+        <div class="modal-footer-right">
+          <button type="button" id="cancel-modal-btn" class="btn btn-secondary">Cancel</button>
+          <button type="button" id="apply-html-btn" class="btn btn-primary">Apply</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>

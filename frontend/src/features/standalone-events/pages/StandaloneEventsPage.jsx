@@ -13,7 +13,8 @@ import {
   Building2,
   CheckCircle2,
   AlertCircle,
-  ClipboardList
+  ClipboardList,
+  Code2
 } from 'lucide-react';
 import { organizerKeys, useStandaloneEventsQuery } from '../../../hooks/useOrganizerQueries';
 import { standaloneEventService } from '../../../services/standaloneEventService';
@@ -28,6 +29,7 @@ import {
 import EventFormFields from '../../../components/events/EventFormFields';
 import RegistrationFormBuilder from '../../../components/events/RegistrationFormBuilder';
 import RegistrationFormViewerModal from '../../../components/events/RegistrationFormViewerModal';
+import EmbedCodeModal from '../../../components/events/EmbedCodeModal';
 import { createDefaultEventFormData, prepareEventPayload } from '../../../utils/eventFormUtils';
 import StatusBadge from '../../../components/ui/StatusBadge';
 import Button from '../../../components/ui/Button';
@@ -47,6 +49,7 @@ export default function StandaloneEventsPage() {
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [formViewerEvent, setFormViewerEvent] = useState(null);
+  const [embedCodeEvent, setEmbedCodeEvent] = useState(null);
   const [createError, setCreateError] = useState('');
 
   const [formData, setFormData] = useState(() =>
@@ -233,6 +236,11 @@ export default function StandaloneEventsPage() {
                             onClick: () => setFormViewerEvent(item)
                           },
                           {
+                            label: 'Generate Code',
+                            icon: Code2,
+                            onClick: () => setEmbedCodeEvent(item)
+                          },
+                          {
                             label: 'Manage Tickets',
                             icon: Ticket,
                             onClick: () => navigate(`/app/standalone-events/${item.id}/tickets`)
@@ -321,6 +329,18 @@ export default function StandaloneEventsPage() {
                         <ClipboardList className="w-3 h-3" />
                         <span>Form ({2 + (item.registrationFields?.length || 0)})</span>
                       </button>
+
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setEmbedCodeEvent(item);
+                        }}
+                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#64748B] hover:text-[#2563EB] bg-slate-50 hover:bg-blue-50 px-2 py-0.5 rounded border border-slate-200 hover:border-blue-200 transition-colors cursor-pointer"
+                      >
+                        <Code2 className="w-3 h-3" />
+                        <span>Generate Code</span>
+                      </button>
                     </div>
 
                     <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#2563EB] group-hover:translate-x-0.5 transition-all shrink-0">
@@ -385,6 +405,13 @@ export default function StandaloneEventsPage() {
         isOpen={!!formViewerEvent}
         onClose={() => setFormViewerEvent(null)}
         event={formViewerEvent}
+      />
+
+      {/* Embed Widget Code Snippet Modal */}
+      <EmbedCodeModal
+        isOpen={!!embedCodeEvent}
+        onClose={() => setEmbedCodeEvent(null)}
+        event={embedCodeEvent}
       />
     </div>
   );
