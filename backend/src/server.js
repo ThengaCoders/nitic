@@ -9,17 +9,39 @@ const { AppError } = require("./utils/httpErrors");
 
 const app = express();
 
-// Enable CORS for frontend and external fest websites embedding the widget
-app.use(cors());
+const ALLOWED_ORIGINS = [
+    "https://nitic-chi.vercel.app",
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "http://localhost:3000",
+    "http://127.0.0.1:3000"
+];
+
+const frontendCorsOptions = {
+    origin(origin, callback) {
+        if (!origin) {
+            return callback(null, true);
+        }
+
+        const normalizedOrigin = origin.replace(/\/+$/, "");
+        if (ALLOWED_ORIGINS.includes(normalizedOrigin)) {
+            return callback(null, true);
+        }
+
+        return callback(null, false);
+    },
+    credentials: true
+};
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// Serve embeddable widget static files
-app.use("/widget", express.static(path.join(__dirname, "widget")));
+// Allow any origin for the embeddable widget and public registration API used by external fest websites
+app.use("/widget", cors(), express.static(path.join(__dirname, "widget")));
+app.use("/api/public", cors(), publicEventRoutes);
 
-// Public Event Registration API
-app.use("/api/public", publicEventRoutes);
+// Restrict CORS on organizer and root endpoints to allowed frontend origins
+app.use(cors(frontendCorsOptions));
 
 // Organizer Control Panel API
 app.use("/api/organizer", organizerRoutes);

@@ -497,4 +497,37 @@ test('Organizer API route enforcement and event/bank invariants', async (t) => {
     assert.ok(createStandalone.json.data.bankDetailsId);
     assert.equal(createStandalone.json.data.bankDetails.bankName, 'ICICI Bank');
   });
+
+  await t.test('CORS allows https://nitic-chi.vercel.app and localhost on API routes while keeping widget public', async () => {
+    const address = server.address();
+    const baseUrl = `http://127.0.0.1:${address.port}`;
+
+    const vercelPreflight = await fetch(`${baseUrl}/api/organizer/auth/login`, {
+      method: 'OPTIONS',
+      headers: {
+        Origin: 'https://nitic-chi.vercel.app',
+        'Access-Control-Request-Method': 'POST'
+      }
+    });
+    assert.equal(vercelPreflight.status, 204);
+    assert.equal(vercelPreflight.headers.get('access-control-allow-origin'), 'https://nitic-chi.vercel.app');
+    assert.equal(vercelPreflight.headers.get('access-control-allow-credentials'), 'true');
+
+    const localRes = await fetch(`${baseUrl}/`, {
+      headers: { Origin: 'http://localhost:5173' }
+    });
+    assert.equal(localRes.status, 200);
+    assert.equal(localRes.headers.get('access-control-allow-origin'), 'http://localhost:5173');
+
+    const blockedRes = await fetch(`${baseUrl}/`, {
+      headers: { Origin: 'https://unauthorized-site.example.com' }
+    });
+    assert.equal(blockedRes.headers.get('access-control-allow-origin'), null);
+
+    const widgetRes = await fetch(`${baseUrl}/widget/widget.js`, {
+      headers: { Origin: 'https://external-fest.example.com' }
+    });
+    assert.equal(widgetRes.status, 200);
+    assert.equal(widgetRes.headers.get('access-control-allow-origin'), '*');
+  });
 });
