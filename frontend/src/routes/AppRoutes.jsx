@@ -1,9 +1,9 @@
-import React from 'react';
 import { Routes, Route, Navigate, Outlet } from 'react-router-dom';
 
 // Layout & Context
 import AppLayout from '../components/layout/AppLayout';
 import { WorkspaceProvider } from '../context/WorkspaceContext';
+import { useAuth } from '../context/AuthContext';
 import RoleGuard from './RoleGuard';
 
 // Landing Page (Preserved)
@@ -38,6 +38,20 @@ import StandaloneAttendeesPage from '../features/standalone-events/pages/Standal
 import StandaloneSettingsPage from '../features/standalone-events/pages/StandaloneSettingsPage';
 
 function DashboardLayoutWrapper() {
+  const { isAuthenticated, isAuthLoading } = useAuth();
+
+  if (isAuthLoading) {
+    return (
+      <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center text-sm font-medium text-[#64748B]">
+        Loading NITIC workspace...
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />;
+  }
+
   return (
     <WorkspaceProvider>
       <AppLayout>

@@ -1,25 +1,34 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { 
-  Plus, 
-  Search, 
-  Sparkles, 
-  Calendar, 
-  MapPin, 
-  IndianRupee, 
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  Plus,
+  Calendar,
+  MapPin,
   ArrowRight,
-  MoreVertical,
   Trash2,
   ExternalLink,
   Ticket,
   Clock,
   Building2,
   CheckCircle2,
-  AlertCircle
+  AlertCircle,
+  ClipboardList
 } from 'lucide-react';
-import { mockDb } from '../../../data/mockData';
+import { organizerKeys, useStandaloneEventsQuery } from '../../../hooks/useOrganizerQueries';
+import { standaloneEventService } from '../../../services/standaloneEventService';
 import { formatCurrency } from '../../../utils/formatCurrency';
 import { formatDate } from '../../../utils/formatDate';
+import { EVENT_CATEGORY } from '../../../utils/constants';
+import {
+  getEventCategoryLabel,
+  getEventDisplayStatus,
+  normalizeEventCategory
+} from '../../../utils/statusUtils';
+import EventFormFields from '../../../components/events/EventFormFields';
+import RegistrationFormBuilder from '../../../components/events/RegistrationFormBuilder';
+import RegistrationFormViewerModal from '../../../components/events/RegistrationFormViewerModal';
+import { createDefaultEventFormData, prepareEventPayload } from '../../../utils/eventFormUtils';
 import StatusBadge from '../../../components/ui/StatusBadge';
 import Button from '../../../components/ui/Button';
 import SearchInput from '../../../components/ui/SearchInput';
@@ -30,34 +39,65 @@ import ConfirmDialog from '../../../components/ui/ConfirmDialog';
 
 export default function StandaloneEventsPage() {
   const navigate = useNavigate();
-  const [events, setEvents] = useState(() => mockDb.getStandaloneEvents());
+  const queryClient = useQueryClient();
+  const { data: events = [], isLoading } = useStandaloneEventsQuery();
+
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [formViewerEvent, setFormViewerEvent] = useState(null);
+  const [createError, setCreateError] = useState('');
 
-  const [formData, setFormData] = useState({
-    name: '',
-    category: 'Hackathon',
-    date: '2026-11-20',
-    time: '09:00 AM – 05:00 PM',
-    venue: 'Aryabhatta Hall, NIT Calicut',
-    status: 'Published',
-    ticketPrice: 299,
-    capacity: 200,
-    description: ''
+  const [formData, setFormData] = useState(() =>
+    createDefaultEventFormData({
+      date: '2026-11-20',
+      time: '09:00 AM – 05:00 PM',
+      venue: 'Aryabhatta Hall, NIT Calicut',
+      ticketPrice: 299
+    })
+  );
+
+  const createMutation = useMutation({
+    mutationFn: standaloneEventService.createStandaloneEvent,
+    onSuccess: (created) => {
+      queryClient.invalidateQueries({ queryKey: organizerKeys.standaloneEvents });
+      setCreateModalOpen(false);
+      setFormData(
+        createDefaultEventFormData({
+          date: '2026-11-20',
+          time: '09:00 AM – 05:00 PM',
+          venue: 'Aryabhatta Hall, NIT Calicut',
+          ticketPrice: 299
+        })
+      );
+      navigate(`/app/standalone-events/${created.id}/overview`);
+    },
+    onError: (err) => {
+      setCreateError(err?.message || 'Failed to create standalone event.');
+    }
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: standaloneEventService.deleteStandaloneEvent,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: organizerKeys.standaloneEvents });
+      setDeleteTarget(null);
+    }
   });
 
   const filteredEvents = events.filter((e) => {
+    const categoryLabel = getEventCategoryLabel(e.category);
     const matchesSearch =
       e.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (e.category && e.category.toLowerCase().includes(searchQuery.toLowerCase())) ||
+      categoryLabel.toLowerCase().includes(searchQuery.toLowerCase()) ||
       (e.venue && e.venue.toLowerCase().includes(searchQuery.toLowerCase()));
 
+    const displayStatus = getEventDisplayStatus(e);
     const matchesCategory =
       categoryFilter === 'ALL' ||
-      e.category?.toUpperCase() === categoryFilter.toUpperCase() ||
-      e.status?.toUpperCase() === categoryFilter.toUpperCase();
+      normalizeEventCategory(e.category) === categoryFilter ||
+      displayStatus.toUpperCase() === categoryFilter.toUpperCase();
 
     return matchesSearch && matchesCategory;
   });
@@ -65,38 +105,17 @@ export default function StandaloneEventsPage() {
   const handleCreate = (e) => {
     e.preventDefault();
     if (!formData.name.trim()) return;
-
-    const created = mockDb.createStandaloneEvent({
-      ...formData,
-      ticketPrice: Number(formData.ticketPrice),
-      capacity: Number(formData.capacity),
-    });
-    setEvents(mockDb.getStandaloneEvents());
-    setCreateModalOpen(false);
-    setFormData({
-      name: '',
-      category: 'Hackathon',
-      date: '2026-11-20',
-      time: '09:00 AM – 05:00 PM',
-      venue: 'Aryabhatta Hall, NIT Calicut',
-      status: 'Published',
-      ticketPrice: 299,
-      capacity: 200,
-      description: ''
-    });
-    navigate(`/app/standalone-events/${created.id}/overview`);
+    setCreateError('');
+    createMutation.mutate(prepareEventPayload(formData));
   };
 
   const handleDelete = () => {
     if (!deleteTarget) return;
-    mockDb.deleteStandaloneEvent(deleteTarget.id);
-    setEvents(mockDb.getStandaloneEvents());
-    setDeleteTarget(null);
+    deleteMutation.mutate(deleteTarget.id);
   };
 
   return (
     <div className="space-y-6 text-left">
-      {/* Top Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
@@ -115,7 +134,10 @@ export default function StandaloneEventsPage() {
         <Button
           variant="primary"
           icon={<Plus className="w-4 h-4" />}
-          onClick={() => setCreateModalOpen(true)}
+          onClick={() => {
+            setCreateError('');
+            setCreateModalOpen(true);
+          }}
         >
           Create Standalone Event
         </Button>
@@ -134,9 +156,14 @@ export default function StandaloneEventsPage() {
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
           {[
             { label: 'All', value: 'ALL' },
+            { label: 'Open', value: 'OPEN' },
             { label: 'Published', value: 'PUBLISHED' },
-            { label: 'Hackathons', value: 'HACKATHON' },
-            { label: 'Workshops', value: 'WORKSHOP' },
+            { label: 'Draft', value: 'DRAFT' },
+            { label: 'Closed', value: 'CLOSED' },
+            { label: 'Completed', value: 'COMPLETED' },
+            { label: 'Hackathons', value: EVENT_CATEGORY.HACKATHONS },
+            { label: 'Workshops', value: EVENT_CATEGORY.WORKSHOPS },
+            { label: 'Others', value: EVENT_CATEGORY.OTHERS }
           ].map((cat) => (
             <button
               key={cat.value}
@@ -154,13 +181,23 @@ export default function StandaloneEventsPage() {
         </div>
       </div>
 
-      {/* Listing Cards - STRICT: NO POSTER IMAGES */}
-      {filteredEvents.length === 0 ? (
+      {isLoading ? (
+        <div className="p-8 bg-white border border-[#E5EAF1] rounded-2xl text-center text-xs text-[#64748B]">
+          Loading standalone events...
+        </div>
+      ) : filteredEvents.length === 0 ? (
         <EmptyState
           title="No standalone events found"
-          description={searchQuery ? 'No events matched your search filter.' : 'Create an independent event with dedicated bank payout routing.'}
+          description={
+            searchQuery
+              ? 'No events matched your search filter.'
+              : 'Create an independent event with dedicated bank payout routing.'
+          }
           actionLabel="Create Standalone Event"
-          onAction={() => setCreateModalOpen(true)}
+          onAction={() => {
+            setCreateError('');
+            setCreateModalOpen(true);
+          }}
         />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -175,21 +212,25 @@ export default function StandaloneEventsPage() {
                 className="bg-white border border-[#E5EAF1] rounded-2xl p-5 hover:border-blue-300 hover:shadow-md transition-all flex flex-col justify-between cursor-pointer group"
               >
                 <div>
-                  {/* Top Bar: Category Tag, Status & Action Menu */}
                   <div className="flex items-center justify-between gap-2 mb-3">
                     <span className="text-[11px] font-bold uppercase tracking-wider text-purple-700 bg-purple-50 px-2 py-0.5 rounded border border-purple-100">
-                      {item.category || 'Standalone'}
+                      {getEventCategoryLabel(item.category)}
                     </span>
 
                     <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
-                      <StatusBadge status={item.status} size="xs" />
-                      
+                      <StatusBadge status={getEventDisplayStatus(item)} size="xs" />
+
                       <Dropdown
                         items={[
                           {
                             label: 'View Event Overview',
                             icon: ExternalLink,
                             onClick: () => navigate(eventHref)
+                          },
+                          {
+                            label: 'View Registration Form',
+                            icon: ClipboardList,
+                            onClick: () => setFormViewerEvent(item)
                           },
                           {
                             label: 'Manage Tickets',
@@ -213,7 +254,6 @@ export default function StandaloneEventsPage() {
                     </div>
                   </div>
 
-                  {/* Event Title */}
                   <h3 className="text-base font-bold text-[#111827] group-hover:text-[#2563EB] transition-colors leading-snug line-clamp-2">
                     {item.name}
                   </h3>
@@ -221,11 +261,10 @@ export default function StandaloneEventsPage() {
                     {item.description}
                   </p>
 
-                  {/* Metadata: Date, Time & Venue */}
                   <div className="mt-3.5 space-y-1.5 text-xs text-[#64748B]">
                     <div className="flex items-center gap-2">
                       <Calendar className="w-3.5 h-3.5 shrink-0 text-slate-400" />
-                      <span>{formatDate(item.date)}</span>
+                      <span>{item.date ? formatDate(item.date) : 'Date TBA'}</span>
                     </div>
                     {item.time && (
                       <div className="flex items-center gap-2">
@@ -235,32 +274,30 @@ export default function StandaloneEventsPage() {
                     )}
                     <div className="flex items-center gap-2">
                       <MapPin className="w-3.5 h-3.5 shrink-0 text-slate-400" />
-                      <span className="truncate">{item.venue}</span>
+                      <span className="truncate">{item.venue || 'Campus Venue'}</span>
                     </div>
                   </div>
                 </div>
 
-                {/* Bottom Numerical Info & Dedicated Bank Status */}
                 <div className="mt-5 pt-3.5 border-t border-slate-100">
                   <div className="grid grid-cols-2 gap-2 text-left mb-3">
                     <div>
                       <div className="text-[10px] uppercase font-bold text-slate-400">Tickets Sold</div>
                       <div className="text-sm font-extrabold text-[#111827]">
-                        {item.metrics?.totalTicketsSold || item.ticketsSold || 0}
+                        {item.metrics?.totalTicketsSold || 0}
                         {item.capacity ? ` / ${item.capacity}` : ''}
                       </div>
                     </div>
                     <div>
                       <div className="text-[10px] uppercase font-bold text-slate-400">Revenue</div>
                       <div className="text-sm font-extrabold text-[#2563EB]">
-                        {formatCurrency(item.metrics?.totalRevenue || item.revenue || 0)}
+                        {formatCurrency(item.metrics?.totalRevenue || 0)}
                       </div>
                     </div>
                   </div>
 
-                  {/* Bank Account Status Indicator */}
-                  <div className="flex items-center justify-between pt-1 border-t border-slate-50 text-xs">
-                    <div className="flex items-center gap-1.5">
+                  <div className="flex items-center justify-between pt-2 border-t border-slate-50 text-xs gap-2">
+                    <div className="flex items-center gap-1.5 flex-wrap">
                       {hasBankConfigured ? (
                         <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100">
                           <CheckCircle2 className="w-3 h-3 text-emerald-600" />
@@ -272,10 +309,22 @@ export default function StandaloneEventsPage() {
                           <span>Bank Setup Needed</span>
                         </span>
                       )}
+
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setFormViewerEvent(item);
+                        }}
+                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#64748B] hover:text-[#2563EB] bg-slate-50 hover:bg-blue-50 px-2 py-0.5 rounded border border-slate-200 hover:border-blue-200 transition-colors cursor-pointer"
+                      >
+                        <ClipboardList className="w-3 h-3" />
+                        <span>Form ({2 + (item.registrationFields?.length || 0)})</span>
+                      </button>
                     </div>
 
-                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#2563EB] group-hover:translate-x-0.5 transition-all">
-                      <span>Enter Workspace</span>
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#2563EB] group-hover:translate-x-0.5 transition-all shrink-0">
+                      <span>Enter</span>
                       <ArrowRight className="w-3.5 h-3.5" />
                     </span>
                   </div>
@@ -291,124 +340,30 @@ export default function StandaloneEventsPage() {
         isOpen={createModalOpen}
         onClose={() => setCreateModalOpen(false)}
         title="Create Standalone Event"
-        subtitle="Independent events possess their own tickets, orders, and bank payout settings."
+        description="Independent events possess their own tickets, orders, and bank payout settings."
+        maxWidth="max-w-2xl"
       >
         <form onSubmit={handleCreate} className="space-y-4 text-left">
-          <div>
-            <label className="block text-xs font-semibold text-[#111827] mb-1">
-              Event Title *
-            </label>
-            <input
-              type="text"
-              required
-              value={formData.name}
-              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-              placeholder="e.g. National AI Bootcamp, 36hr Hackathon"
-              className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#E5EAF1] rounded-xl focus:ring-2 focus:ring-[#2563EB] focus:outline-none"
-            />
-          </div>
+          {createError && (
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{createError}</span>
+            </div>
+          )}
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-[#111827] mb-1">
-                Category
-              </label>
-              <input
-                type="text"
-                value={formData.category}
-                onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                placeholder="e.g. Hackathon, Workshop"
-                className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#E5EAF1] rounded-xl focus:ring-2 focus:ring-[#2563EB] focus:outline-none"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-[#111827] mb-1">
-                Event Date
-              </label>
-              <input
-                type="date"
-                value={formData.date}
-                onChange={(e) => setFormData({ ...formData, date: e.target.value })}
-                className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#E5EAF1] rounded-xl focus:ring-2 focus:ring-[#2563EB] focus:outline-none"
-              />
-            </div>
-          </div>
+          <EventFormFields formData={formData} onChange={setFormData} />
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-[#111827] mb-1">
-                Timing / Schedule
-              </label>
-              <input
-                type="text"
-                value={formData.time}
-                onChange={(e) => setFormData({ ...formData, time: e.target.value })}
-                placeholder="e.g. 09:00 AM – 05:00 PM"
-                className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#E5EAF1] rounded-xl focus:ring-2 focus:ring-[#2563EB] focus:outline-none"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-[#111827] mb-1">
-                Venue / Location
-              </label>
-              <input
-                type="text"
-                value={formData.venue}
-                onChange={(e) => setFormData({ ...formData, venue: e.target.value })}
-                placeholder="e.g. Aryabhatta Hall, NIT Calicut"
-                className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#E5EAF1] rounded-xl focus:ring-2 focus:ring-[#2563EB] focus:outline-none"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-[#111827] mb-1">
-                Ticket Price (₹)
-              </label>
-              <input
-                type="number"
-                min="0"
-                value={formData.ticketPrice}
-                onChange={(e) => setFormData({ ...formData, ticketPrice: e.target.value })}
-                className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#E5EAF1] rounded-xl focus:ring-2 focus:ring-[#2563EB] focus:outline-none"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-[#111827] mb-1">
-                Total Capacity
-              </label>
-              <input
-                type="number"
-                min="1"
-                value={formData.capacity}
-                onChange={(e) => setFormData({ ...formData, capacity: e.target.value })}
-                className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#E5EAF1] rounded-xl focus:ring-2 focus:ring-[#2563EB] focus:outline-none"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-[#111827] mb-1">Description</label>
-            <textarea
-              rows={2}
-              value={formData.description}
-              onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-              placeholder="Short description of the event, eligibility, or rules..."
-              className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#E5EAF1] rounded-xl focus:ring-2 focus:ring-[#2563EB] focus:outline-none resize-none"
-            />
-          </div>
+          <RegistrationFormBuilder
+            fields={formData.registrationFields || []}
+            onChange={(registrationFields) => setFormData({ ...formData, registrationFields })}
+          />
 
           <div className="pt-3 border-t border-[#E5EAF1] flex items-center justify-end gap-2.5">
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => setCreateModalOpen(false)}
-            >
+            <Button type="button" variant="secondary" onClick={() => setCreateModalOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit" variant="primary">
-              Create Standalone Event
+            <Button type="submit" variant="primary" disabled={createMutation.isPending}>
+              {createMutation.isPending ? 'Creating...' : 'Create Standalone Event'}
             </Button>
           </div>
         </form>
@@ -419,10 +374,17 @@ export default function StandaloneEventsPage() {
         isOpen={!!deleteTarget}
         onClose={() => setDeleteTarget(null)}
         onConfirm={handleDelete}
-        title={`Delete ${deleteTarget?.name}?`}
-        message="Are you sure you want to permanently delete this standalone event and all its tickets and orders?"
-        confirmLabel="Yes, Delete Event"
-        danger
+        title={`Delete ${deleteTarget?.name || 'Event'}?`}
+        description="Are you sure you want to permanently delete this standalone event and all its registrations and orders?"
+        confirmText={deleteMutation.isPending ? 'Deleting...' : 'Yes, Delete Event'}
+        isLoading={deleteMutation.isPending}
+      />
+
+      {/* Read-only Form Structure Viewer */}
+      <RegistrationFormViewerModal
+        isOpen={!!formViewerEvent}
+        onClose={() => setFormViewerEvent(null)}
+        event={formViewerEvent}
       />
     </div>
   );

@@ -1,25 +1,45 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { X, Check, ArrowRight, ShieldCheck, Mail, Lock, Building2, User } from 'lucide-react';
+import {
+  X,
+  Check,
+  ArrowRight,
+  ShieldCheck,
+  Mail,
+  Lock,
+  Building2,
+  User,
+  Phone,
+  AlertCircle
+} from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
 
-export default function AuthModal({ isOpen, onClose, initialMode = 'login', initialSlug = '' }) {
+export default function AuthModal({ isOpen, onClose, initialMode = 'login' }) {
   const navigate = useNavigate();
+  const { login, register } = useAuth();
   const [mode, setMode] = useState(initialMode);
   const [submitted, setSubmitted] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
+  const [prevInitialMode, setPrevInitialMode] = useState(initialMode);
+  const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
   const [formData, setFormData] = useState({
     name: '',
     email: '',
-    college: '',
-    festName: initialSlug || '',
-    role: 'Fest Lead / Convenor'
+    password: '',
+    phoneNumber: '',
+    organization: ''
   });
 
-  React.useEffect(() => {
-    setMode(initialMode);
-    if (initialSlug) {
-      setFormData(prev => ({ ...prev, festName: initialSlug }));
+  if (initialMode !== prevInitialMode || isOpen !== prevIsOpen) {
+    setPrevInitialMode(initialMode);
+    setPrevIsOpen(isOpen);
+    if (isOpen) {
+      setMode(initialMode);
+      setSubmitted(false);
+      setErrorMessage('');
     }
-  }, [initialMode, initialSlug]);
+  }
 
   React.useEffect(() => {
     const handleKeyDown = (e) => {
@@ -33,12 +53,40 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login', init
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    setSubmitted(true);
+  const handleModeSwitch = (nextMode) => {
+    setMode(nextMode);
+    setErrorMessage('');
   };
 
-  const handleReset = () => {
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setErrorMessage('');
+    setIsSubmitting(true);
+
+    try {
+      if (mode === 'login') {
+        await login({
+          email: formData.email,
+          password: formData.password
+        });
+      } else {
+        await register({
+          name: formData.name,
+          email: formData.email,
+          password: formData.password,
+          organization: formData.organization,
+          phoneNumber: formData.phoneNumber
+        });
+      }
+      setSubmitted(true);
+    } catch (err) {
+      setErrorMessage(err?.message || 'Authentication failed. Please try again.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleContinue = () => {
     setSubmitted(false);
     onClose();
     navigate('/app/dashboard');
@@ -73,22 +121,22 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login', init
               <Check className="w-8 h-8 stroke-[3]" />
             </div>
             <h3 className="text-2xl font-bold text-[#111827]">
-              {mode === 'login' ? 'Welcome Back!' : 'Workspace Reserved!'}
+              {mode === 'login' ? 'Welcome Back!' : 'Workspace Ready!'}
             </h3>
             <p className="text-sm text-[#64748B] max-w-sm mx-auto">
               {mode === 'login'
-                ? 'Sign in session ready. You are entering the NITIC organizer control panel.'
-                : `We reserved the slug nitic.io/fest/${formData.festName || 'your-fest'} for ${formData.college || 'your institution'}.`}
+                ? 'You are signed in and ready to enter your NITIC organizer control panel.'
+                : `Your NITIC organizer workspace for ${formData.organization || 'your organization'} is ready.`}
             </p>
             <div className="p-3 bg-blue-50 rounded-xl text-xs font-mono text-[#2563EB] border border-blue-200">
-              Ready to create tickets & manage attendees.
+              Ready to create events & manage attendees.
             </div>
             <button
               type="button"
-              onClick={handleReset}
-              className="w-full py-3 bg-[#2563EB] text-white font-semibold rounded-xl hover:bg-[#1d4ed8] transition-all"
+              onClick={handleContinue}
+              className="w-full py-3 bg-[#2563EB] text-white font-semibold rounded-xl hover:bg-[#1d4ed8] transition-all cursor-pointer"
             >
-              Continue to Dashboard Preview →
+              Continue to Dashboard →
             </button>
           </div>
         ) : (
@@ -98,9 +146,10 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login', init
             <div className="flex border-b border-[#E5EAF1] mb-6">
               <button
                 type="button"
-                onClick={() => setMode('login')}
-                className={`flex-1 pb-3 text-sm font-semibold transition-colors relative ${mode === 'login' ? 'text-[#2563EB]' : 'text-[#64748B] hover:text-[#111827]'
-                  }`}
+                onClick={() => handleModeSwitch('login')}
+                className={`flex-1 pb-3 text-sm font-semibold transition-colors relative ${
+                  mode === 'login' ? 'text-[#2563EB]' : 'text-[#64748B] hover:text-[#111827]'
+                }`}
               >
                 Sign In
                 {mode === 'login' && (
@@ -109,9 +158,10 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login', init
               </button>
               <button
                 type="button"
-                onClick={() => setMode('register')}
-                className={`flex-1 pb-3 text-sm font-semibold transition-colors relative ${mode === 'register' ? 'text-[#2563EB]' : 'text-[#64748B] hover:text-[#111827]'
-                  }`}
+                onClick={() => handleModeSwitch('register')}
+                className={`flex-1 pb-3 text-sm font-semibold transition-colors relative ${
+                  mode === 'register' ? 'text-[#2563EB]' : 'text-[#64748B] hover:text-[#111827]'
+                }`}
               >
                 Get Started
                 {mode === 'register' && (
@@ -126,10 +176,17 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login', init
               </h3>
               <p className="text-xs text-[#64748B] mt-1">
                 {mode === 'login'
-                  ? 'Sign in with your organizer or volunteer credentials.'
-                  : 'Start publishing tickets and tracking sales in minutes.'}
+                  ? 'Sign in with your organizer or editor credentials.'
+                  : 'Create an organizer account and start managing events immediately.'}
               </p>
             </div>
+
+            {errorMessage && (
+              <div className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{errorMessage}</span>
+              </div>
+            )}
 
             <form onSubmit={handleSubmit} className="space-y-4">
               {mode === 'register' && (
@@ -151,31 +208,36 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login', init
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-semibold text-[#111827] mb-1">
-                        College / Institution
-                      </label>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#111827] mb-1">
+                      Organization / Institution
+                    </label>
+                    <div className="relative">
+                      <Building2 className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
                       <input
                         type="text"
                         required
-                        placeholder="e.g. Nit Calicut"
-                        value={formData.college}
-                        onChange={(e) => setFormData({ ...formData, college: e.target.value })}
-                        className="w-full px-3 py-2.5 bg-[#F8FAFC] border border-[#E5EAF1] rounded-xl text-sm focus:outline-none focus:border-[#2563EB] focus:bg-white"
+                        placeholder="e.g. NIT Calicut"
+                        value={formData.organization}
+                        onChange={(e) => setFormData({ ...formData, organization: e.target.value })}
+                        className="w-full pl-9 pr-3 py-2.5 bg-[#F8FAFC] border border-[#E5EAF1] rounded-xl text-sm focus:outline-none focus:border-[#2563EB] focus:bg-white"
                       />
                     </div>
-                    <div>
-                      <label className="block text-xs font-semibold text-[#111827] mb-1">
-                        Fest / Event Name
-                      </label>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-[#111827] mb-1">
+                      Phone Number
+                    </label>
+                    <div className="relative">
+                      <Phone className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
                       <input
-                        type="text"
+                        type="tel"
                         required
-                        placeholder="e.g. Ragam 27"
-                        value={formData.festName}
-                        onChange={(e) => setFormData({ ...formData, festName: e.target.value })}
-                        className="w-full px-3 py-2.5 bg-[#F8FAFC] border border-[#E5EAF1] rounded-xl text-sm focus:outline-none focus:border-[#2563EB] focus:bg-white"
+                        placeholder="+91 98450 12345"
+                        value={formData.phoneNumber}
+                        onChange={(e) => setFormData({ ...formData, phoneNumber: e.target.value })}
+                        className="w-full pl-9 pr-3 py-2.5 bg-[#F8FAFC] border border-[#E5EAF1] rounded-xl text-sm focus:outline-none focus:border-[#2563EB] focus:bg-white"
                       />
                     </div>
                   </div>
@@ -208,36 +270,29 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login', init
                   <input
                     type="password"
                     required
+                    minLength={6}
                     placeholder="••••••••••••"
+                    value={formData.password}
+                    onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                     className="w-full pl-9 pr-3 py-2.5 bg-[#F8FAFC] border border-[#E5EAF1] rounded-xl text-sm focus:outline-none focus:border-[#2563EB] focus:bg-white"
                   />
                 </div>
               </div>
 
-              {mode === 'register' && (
-                <div>
-                  <label className="block text-xs font-semibold text-[#111827] mb-1">
-                    Your Organizing Role
-                  </label>
-                  <select
-                    value={formData.role}
-                    onChange={(e) => setFormData({ ...formData, role: e.target.value })}
-                    className="w-full px-3 py-2.5 bg-[#F8FAFC] border border-[#E5EAF1] rounded-xl text-sm focus:outline-none focus:border-[#2563EB] focus:bg-white"
-                  >
-                    <option>Fest Lead / General Secretary</option>
-                    <option>Ticketing & Finance Coordinator</option>
-                    <option>Technical Team Lead</option>
-                    <option>Gate & Security In-Charge</option>
-                    <option>Club President / Representative</option>
-                  </select>
-                </div>
-              )}
-
               <button
                 type="submit"
-                className="w-full mt-2 inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-sm font-semibold text-white bg-[#2563EB] hover:bg-[#1d4ed8] active:scale-[0.98] transition-all shadow-md shadow-blue-600/25 cursor-pointer"
+                disabled={isSubmitting}
+                className="w-full mt-2 inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-sm font-semibold text-white bg-[#2563EB] hover:bg-[#1d4ed8] disabled:opacity-60 active:scale-[0.98] transition-all shadow-md shadow-blue-600/25 cursor-pointer"
               >
-                <span>{mode === 'login' ? 'Sign into NITIC' : 'Create Fest Workspace'}</span>
+                <span>
+                  {isSubmitting
+                    ? mode === 'login'
+                      ? 'Signing in...'
+                      : 'Creating workspace...'
+                    : mode === 'login'
+                      ? 'Sign into NITIC'
+                      : 'Create Fest Workspace'}
+                </span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </form>
@@ -248,7 +303,6 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login', init
             </div>
           </div>
         )}
-
       </div>
     </div>
   );

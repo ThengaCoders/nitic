@@ -20,13 +20,11 @@ const { EventStatus, RegistrationStatus } = require('../src/constants/enums');
  *        name: string,
  *        description: string,
  *        venue: string,
- *        startTime: Date | string,
- *        endTime: Date | string,
  *        registrationStartAt: Date | string | null,
  *        registrationEndAt: Date | string | null,
  *        capacity: number | null,
  *        registrationFee: number,
- *        status: 'DRAFT' | 'OPEN' | 'CLOSED' | 'COMPLETED' | 'CANCELLED',
+ *        status: 'DRAFT' | 'OPEN' | 'CLOSED' | 'COMPLETED',
  *        currentRegistrationsCount: number
  *      }
  * 5. Error Handling:
@@ -45,8 +43,6 @@ async function getPublicEvent(eventId) {
     name: "Tech Summit 2026",
     description: "Annual Engineering Conference",
     venue: "Main Auditorium",
-    startTime: new Date(Date.now() + 86400000).toISOString(),
-    endTime: new Date(Date.now() + 172800000).toISOString(),
     registrationStartAt: new Date(Date.now() - 86400000).toISOString(),
     registrationEndAt: new Date(Date.now() + 86400000).toISOString(),
     capacity: isFull ? 50 : 500,

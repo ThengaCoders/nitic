@@ -1,15 +1,11 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { 
-  ShoppingBag, 
-  Search, 
-  Download, 
-  CheckCircle2, 
-  Clock, 
-  Eye,
-  Check
-} from 'lucide-react';
-import { mockDb } from '../../../data/mockData';
+import { Download, Eye, Check } from 'lucide-react';
+import {
+  useFestEventOrdersQuery,
+  useFestEventQuery
+} from '../../../hooks/useOrganizerQueries';
+import { downloadCsv } from '../../../utils/csvExport';
 import { formatCurrency } from '../../../utils/formatCurrency';
 import { formatDateTime } from '../../../utils/formatDate';
 import StatusBadge from '../../../components/ui/StatusBadge';
@@ -20,8 +16,9 @@ import EmptyState from '../../../components/ui/EmptyState';
 
 export default function EventOrdersPage() {
   const { festId, eventId } = useParams();
-  const event = mockDb.getChildEventById(eventId);
-  const [orders, setOrders] = useState(() => mockDb.getOrdersByEventId(eventId));
+  const { data: event } = useFestEventQuery(festId, eventId);
+  const { data: orders = [], isLoading } = useFestEventOrdersQuery(festId, eventId);
+
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [selectedOrder, setSelectedOrder] = useState(null);
@@ -41,6 +38,20 @@ export default function EventOrdersPage() {
   });
 
   const handleExportCsv = () => {
+    if (orders.length === 0) return;
+    downloadCsv(
+      `${event?.name || 'event'}-orders-${new Date().toISOString().split('T')[0]}.csv`,
+      ['Order ID', 'Buyer Name', 'Buyer Email', 'Amount', 'Status', 'Method', 'Date'],
+      orders.map((o) => [
+        o.id,
+        o.buyerName,
+        o.buyerEmail,
+        o.amount,
+        o.paymentStatus,
+        o.paymentMethod,
+        o.createdAt
+      ])
+    );
     setExportNotice(true);
     setTimeout(() => setExportNotice(false), 3000);
   };
@@ -66,6 +77,7 @@ export default function EventOrdersPage() {
           variant="secondary"
           icon={<Download className="w-4 h-4" />}
           onClick={handleExportCsv}
+          disabled={orders.length === 0}
         >
           Export CSV
         </Button>
@@ -74,7 +86,7 @@ export default function EventOrdersPage() {
       {exportNotice && (
         <div className="p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs font-semibold flex items-center gap-2">
           <Check className="w-4 h-4 text-emerald-600" />
-          <span>Export initiated: CSV report for {orders.length} transactions downloaded.</span>
+          <span>Exported CSV report for {orders.length} transactions.</span>
         </div>
       )}
 
@@ -92,7 +104,7 @@ export default function EventOrdersPage() {
             { label: 'All', value: 'ALL' },
             { label: 'Paid', value: 'PAID' },
             { label: 'Pending', value: 'PENDING' },
-            { label: 'Refunded', value: 'REFUNDED' },
+            { label: 'Refunded', value: 'REFUNDED' }
           ].map((s) => (
             <button
               key={s.value}
@@ -110,10 +122,18 @@ export default function EventOrdersPage() {
         </div>
       </div>
 
-      {filteredOrders.length === 0 ? (
+      {isLoading ? (
+        <div className="p-8 bg-white border border-[#E5EAF1] rounded-2xl text-center text-xs text-[#64748B]">
+          Loading event orders...
+        </div>
+      ) : filteredOrders.length === 0 ? (
         <EmptyState
           title="No orders yet"
-          description={searchQuery ? 'No transactions match your search filter.' : 'Bookings for this event will appear here.'}
+          description={
+            searchQuery
+              ? 'No transactions match your search filter.'
+              : 'Bookings for this event will appear here.'
+          }
         />
       ) : (
         <div className="bg-white border border-[#E5EAF1] rounded-2xl overflow-hidden shadow-xs">
@@ -134,7 +154,7 @@ export default function EventOrdersPage() {
                 {filteredOrders.map((order) => (
                   <tr key={order.id} className="hover:bg-slate-50/70 transition-colors">
                     <td className="py-3.5 px-4 font-mono text-xs font-bold text-[#111827]">
-                      {order.id}
+                      {order.id.slice(0, 8).toUpperCase()}
                     </td>
                     <td className="py-3.5 px-4">
                       <div className="font-semibold text-[#111827]">{order.buyerName}</div>
@@ -174,7 +194,7 @@ export default function EventOrdersPage() {
         <Modal
           isOpen={!!selectedOrder}
           onClose={() => setSelectedOrder(null)}
-          title={`Order #${selectedOrder.id}`}
+          title={`Order #${selectedOrder.id.slice(0, 8).toUpperCase()}`}
           subtitle={`Placed on ${formatDateTime(selectedOrder.createdAt)}`}
         >
           <div className="space-y-4 text-left">
@@ -185,7 +205,9 @@ export default function EventOrdersPage() {
               </div>
               <div className="flex justify-between items-center text-xs">
                 <span className="text-[#64748B]">Total Amount:</span>
-                <span className="font-bold text-sm text-[#111827]">{formatCurrency(selectedOrder.amount)}</span>
+                <span className="font-bold text-sm text-[#111827]">
+                  {formatCurrency(selectedOrder.amount)}
+                </span>
               </div>
             </div>
 

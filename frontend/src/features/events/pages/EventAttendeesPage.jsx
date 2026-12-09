@@ -1,24 +1,20 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { 
-  Users, 
-  Search, 
-  Download, 
-  CheckCircle2, 
-  Ticket,
-  Copy,
-  Check,
-  Calendar
-} from 'lucide-react';
-import { mockDb } from '../../../data/mockData';
+import { Download, CheckCircle2, Copy, Check } from 'lucide-react';
+import {
+  useFestEventAttendeesQuery,
+  useFestEventQuery
+} from '../../../hooks/useOrganizerQueries';
+import { downloadCsv } from '../../../utils/csvExport';
 import SearchInput from '../../../components/ui/SearchInput';
 import Button from '../../../components/ui/Button';
 import EmptyState from '../../../components/ui/EmptyState';
 
 export default function EventAttendeesPage() {
   const { festId, eventId } = useParams();
-  const event = mockDb.getChildEventById(eventId);
-  const [attendees] = useState(() => mockDb.getAttendeesByEventId(eventId));
+  const { data: event } = useFestEventQuery(festId, eventId);
+  const { data: attendees = [], isLoading } = useFestEventAttendeesQuery(festId, eventId);
+
   const [searchQuery, setSearchQuery] = useState('');
   const [tierFilter, setTierFilter] = useState('ALL');
   const [copiedCode, setCopiedCode] = useState(null);
@@ -31,44 +27,36 @@ export default function EventAttendeesPage() {
 
   const handleExportCsv = () => {
     if (!attendees || attendees.length === 0) return;
-    const headers = ['Attendee Name', 'Email', 'Phone', 'Ticket Category', 'Ticket Code', 'Order ID', 'Registration Date', 'Status'];
-    const rows = attendees.map((a) => [
-      `"${a.name || ''}"`,
-      `"${a.email || ''}"`,
-      `"${a.phone || ''}"`,
-      `"${a.ticketType || 'Standard Entry'}"`,
-      `"${a.ticketCode || ''}"`,
-      `"${a.orderId || ''}"`,
-      `"${a.registrationDate || ''}"`,
-      `"Confirmed"`
-    ].join(','));
-
-    const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\r\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.setAttribute('download', `${event?.name || 'event'}-attendees-${new Date().toISOString().split('T')[0]}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    downloadCsv(
+      `${event?.name || 'event'}-attendees-${new Date().toISOString().split('T')[0]}.csv`,
+      ['Attendee Name', 'Email', 'Phone', 'Ticket Category', 'Ticket Code', 'Order ID', 'Registration Date', 'Status'],
+      attendees.map((a) => [
+        a.name || '',
+        a.email || '',
+        a.phone || '',
+        a.ticketType || 'Standard Registration',
+        a.ticketCode || '',
+        a.orderId || '',
+        a.registrationDate || '',
+        a.status || 'Confirmed'
+      ])
+    );
   };
 
   const filteredAttendees = attendees.filter((a) => {
     const q = searchQuery.toLowerCase().trim();
-    const matchesSearch = !q || (
+    const matchesSearch =
+      !q ||
       (a.name && a.name.toLowerCase().includes(q)) ||
       (a.email && a.email.toLowerCase().includes(q)) ||
       (a.ticketCode && a.ticketCode.toLowerCase().includes(q)) ||
-      (a.orderId && a.orderId.toLowerCase().includes(q))
-    );
+      (a.orderId && a.orderId.toLowerCase().includes(q));
 
     const matchesTier = tierFilter === 'ALL' || a.ticketType === tierFilter;
     return matchesSearch && matchesTier;
   });
 
-  const uniqueTiers = Array.from(new Set(attendees.map(a => a.ticketType).filter(Boolean)));
+  const uniqueTiers = Array.from(new Set(attendees.map((a) => a.ticketType).filter(Boolean)));
 
   return (
     <div className="space-y-6 text-left">
@@ -91,6 +79,7 @@ export default function EventAttendeesPage() {
           variant="secondary"
           icon={<Download className="w-4 h-4" />}
           onClick={handleExportCsv}
+          disabled={attendees.length === 0}
         >
           Export Attendee List
         </Button>
@@ -116,7 +105,7 @@ export default function EventAttendeesPage() {
                   : 'bg-white text-[#64748B] border-[#E5EAF1] hover:bg-slate-50'
               }`}
             >
-              All Tiers ({attendees.length})
+              All ({attendees.length})
             </button>
             {uniqueTiers.map((tier) => (
               <button
@@ -136,10 +125,18 @@ export default function EventAttendeesPage() {
         )}
       </div>
 
-      {filteredAttendees.length === 0 ? (
+      {isLoading ? (
+        <div className="p-8 bg-white border border-[#E5EAF1] rounded-2xl text-center text-xs text-[#64748B]">
+          Loading attendees...
+        </div>
+      ) : filteredAttendees.length === 0 ? (
         <EmptyState
           title="No attendees found"
-          description={searchQuery ? 'No attendees match your search query.' : 'Registered participants will appear here.'}
+          description={
+            searchQuery
+              ? 'No attendees match your search query.'
+              : 'Registered participants will appear here.'
+          }
         />
       ) : (
         <div className="bg-white border border-[#E5EAF1] rounded-2xl overflow-hidden shadow-xs">
@@ -178,7 +175,7 @@ export default function EventAttendeesPage() {
                         </div>
                       </td>
                       <td className="py-3.5 px-4 text-xs font-medium text-[#111827]">
-                        {att.ticketType || 'Standard Entry'}
+                        {att.ticketType || 'Standard Registration'}
                       </td>
                       <td className="py-3.5 px-4">
                         <div className="inline-flex items-center gap-1.5 bg-[#F8FAFC] border border-[#E5EAF1] px-2.5 py-1 rounded-lg font-mono text-xs font-bold text-[#2563EB]">
@@ -198,10 +195,10 @@ export default function EventAttendeesPage() {
                         </div>
                       </td>
                       <td className="py-3.5 px-4 font-mono text-xs text-[#64748B]">
-                        {att.orderId || 'ORD-DIRECT'}
+                        {att.orderId ? att.orderId.slice(0, 12) : 'FREE'}
                       </td>
                       <td className="py-3.5 px-4 text-xs text-[#64748B]">
-                        {att.registrationDate || '2026-10-14'}
+                        {att.registrationDate || '—'}
                       </td>
                       <td className="py-3.5 px-4 text-right">
                         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
