@@ -214,7 +214,9 @@ async function confirmPayment(payment, providerPaymentId) {
     const moved = await tx.registration.updateMany({
       where: {
         id: reg.id,
-        status: { in: [RegistrationStatus.PENDING, RegistrationStatus.EXPIRED] },
+        status: {
+          in: ['PENDING', 'EXPIRED']
+        }
       },
       data: { status: RegistrationStatus.CONFIRMED },
     });
@@ -274,14 +276,14 @@ async function verifyPayment({ registrationId, razorpay_order_id, razorpay_payme
   }
 
   // Already processed (earlier verify or webhook)
-           if (payment.status === 'SUCCESS') {
-            const reg = await prisma.registration.findUnique({ where: { id: registrationId } });
-            const ticket =
-              reg && reg.status === RegistrationStatus.CONFIRMED
-                ? await ensureTicket(registrationId)
-                : null;
-            return { alreadyVerified: true, registrationId, status: reg ? reg.status : null, ticket };
-          }
+  if (payment.status === 'SUCCESS') {
+    const reg = await prisma.registration.findUnique({ where: { id: registrationId } });
+    const ticket =
+      reg && reg.status === RegistrationStatus.CONFIRMED
+        ? await ensureTicket(registrationId)
+        : null;
+    return { alreadyVerified: true, registrationId, status: reg ? reg.status : null, ticket };
+  }
 
   const rzpPayment = await razorpay.payments.fetch(razorpay_payment_id);
   const expectedPaise = Math.round(Number(payment.amount) * 100);
@@ -312,8 +314,8 @@ async function verifyPayment({ registrationId, razorpay_order_id, razorpay_payme
 // ---------------------------------------------------------------------------
 async function handleWebhook(rawBody, signature) {
   const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
-  
-  
+
+
   if (!secret) throw new Error('RAZORPAY_WEBHOOK_SECRET is not set');
   if (!Buffer.isBuffer(rawBody) || !signature) {
     throw new PaymentError('Invalid webhook request.', 400);
