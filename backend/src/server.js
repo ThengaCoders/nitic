@@ -9,11 +9,34 @@ const paymentController = require("./controllers/paymentController");
 
 
 
+const organizerRoutes = require("./routes/organizer");
+const { AppError } = require("./utils/httpErrors");
 
 const app = express();
 
-// Enable CORS for frontend and external fest websites embedding the widget
-app.use(cors());
+const ALLOWED_ORIGINS = [
+    "https://nitic-chi.vercel.app",
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "http://localhost:3000",
+    "http://127.0.0.1:3000"
+];
+
+const frontendCorsOptions = {
+    origin(origin, callback) {
+        if (!origin) {
+            return callback(null, true);
+        }
+
+        const normalizedOrigin = origin.replace(/\/+$/, "");
+        if (ALLOWED_ORIGINS.includes(normalizedOrigin)) {
+            return callback(null, true);
+        }
+
+        return callback(null, false);
+    },
+    credentials: true
+};
 
 // Razorpay webhook needs the RAW body, so it must come BEFORE express.json()
 app.post(
@@ -25,18 +48,55 @@ app.post(
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// Serve embeddable widget static files
-app.use("/widget", express.static(path.join(__dirname, "widget")));
+// Allow any origin for the embeddable widget and public registration API used by external fest websites
+app.use("/widget", cors(), express.static(path.join(__dirname, "widget")));
+app.use("/api/public", cors(), publicEventRoutes);
 
-// Public Event Registration API
-app.use("/api/public", publicEventRoutes);
+// Payment API (Razorpay), open CORS like the public API
+app.use("/api/payments", cors(), paymentRoutes);
 
-// Payment API (Razorpay)
-app.use("/api/payments", paymentRoutes); 
+// Restrict CORS on organizer and root endpoints to allowed frontend origins
+app.use(cors(frontendCorsOptions));
+
+// Organizer Control Panel API
+app.use("/api/organizer", organizerRoutes);
 
 app.get("/", (req, res) => {
     res.json({
         message: "Backend API is running!"
+    });
+});
+
+// Centralized error handler for organizer and API routes
+app.use((err, req, res, next) => {
+    if (err instanceof AppError) {
+        return res.status(err.statusCode).json({
+            success: false,
+            error: {
+                code: err.code,
+                message: err.message,
+                ...(err.details ? { details: err.details } : {})
+            }
+        });
+    }
+
+    if (err && err.type === "entity.parse.failed") {
+        return res.status(400).json({
+            success: false,
+            error: {
+                code: "INVALID_JSON",
+                message: "Malformed JSON request body."
+            }
+        });
+    }
+
+    console.error("Unhandled API error:", err);
+    return res.status(500).json({
+        success: false,
+        error: {
+            code: "INTERNAL_SERVER_ERROR",
+            message: "An unexpected server error occurred."
+        }
     });
 });
 

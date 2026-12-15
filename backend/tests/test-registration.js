@@ -5,6 +5,16 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+
+// Tests run against the stub service so they don't need a database.
+const servicePath = require.resolve('../src/services/eventRegistrationService');
+require.cache[servicePath] = {
+  id: servicePath,
+  filename: servicePath,
+  loaded: true,
+  exports: require('./stubService'),
+};
+
 const {
   getRegistrationFields,
   registerParticipant,

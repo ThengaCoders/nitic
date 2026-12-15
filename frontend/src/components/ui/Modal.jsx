@@ -24,7 +24,7 @@ export default function Modal({ isOpen, onClose, title, description, children, m
       onClick={onClose}
     >
       <div
-        className={`relative w-full ${maxWidth} bg-white rounded-2xl border border-[#E5EAF1] shadow-xl p-6 text-left animate-in zoom-in-95 duration-150`}
+        className={`relative w-full ${maxWidth} max-h-[90vh] overflow-y-auto bg-white rounded-2xl border border-[#E5EAF1] shadow-xl p-6 text-left animate-in zoom-in-95 duration-150`}
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"

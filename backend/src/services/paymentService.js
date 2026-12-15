@@ -353,6 +353,8 @@ async function handleWebhook(rawBody, signature) {
   }
 
   const result = await confirmPayment(payment, rzp.id);
+  
+
   return { handled: true, firstTime: result.firstTime };
 }
 

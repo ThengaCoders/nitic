@@ -1,17 +1,8 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { 
-  ShoppingBag, 
-  Search, 
-  Download, 
-  CheckCircle2, 
-  Clock, 
-  AlertCircle,
-  Eye,
-  Filter,
-  Check
-} from 'lucide-react';
-import { mockDb } from '../../../data/mockData';
+import { Download, Eye, Check } from 'lucide-react';
+import { useFestOrdersQuery, useFestQuery } from '../../../hooks/useOrganizerQueries';
+import { downloadCsv } from '../../../utils/csvExport';
 import { formatCurrency } from '../../../utils/formatCurrency';
 import { formatDateTime } from '../../../utils/formatDate';
 import StatusBadge from '../../../components/ui/StatusBadge';
@@ -22,8 +13,8 @@ import EmptyState from '../../../components/ui/EmptyState';
 
 export default function FestOrdersPage() {
   const { festId } = useParams();
-  const fest = mockDb.getFestById(festId);
-  const [orders, setOrders] = useState(() => mockDb.getOrdersByFestId(festId));
+  const { data: fest } = useFestQuery(festId);
+  const { data: orders = [], isLoading } = useFestOrdersQuery(festId);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [selectedOrder, setSelectedOrder] = useState(null);
@@ -44,13 +35,27 @@ export default function FestOrdersPage() {
   });
 
   const handleExportCsv = () => {
+    if (orders.length === 0) return;
+    downloadCsv(
+      `${fest?.name || 'fest'}-orders-${new Date().toISOString().split('T')[0]}.csv`,
+      ['Order ID', 'Buyer Name', 'Buyer Email', 'Event', 'Amount', 'Status', 'Method', 'Date'],
+      orders.map((o) => [
+        o.id,
+        o.buyerName,
+        o.buyerEmail,
+        o.eventName,
+        o.amount,
+        o.paymentStatus,
+        o.paymentMethod,
+        o.createdAt
+      ])
+    );
     setExportNotice(true);
     setTimeout(() => setExportNotice(false), 3000);
   };
 
   return (
     <div className="space-y-6 text-left">
-      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
@@ -70,6 +75,7 @@ export default function FestOrdersPage() {
           variant="secondary"
           icon={<Download className="w-4 h-4" />}
           onClick={handleExportCsv}
+          disabled={orders.length === 0}
         >
           Export Orders CSV
         </Button>
@@ -78,11 +84,10 @@ export default function FestOrdersPage() {
       {exportNotice && (
         <div className="p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs font-semibold flex items-center gap-2">
           <Check className="w-4 h-4 text-emerald-600" />
-          <span>Export initiated: CSV report for {orders.length} transactions downloaded.</span>
+          <span>Exported CSV report for {orders.length} transactions.</span>
         </div>
       )}
 
-      {/* Search & Filter Toolbar */}
       <div className="flex flex-col sm:flex-row gap-3">
         <div className="flex-1">
           <SearchInput
@@ -92,13 +97,12 @@ export default function FestOrdersPage() {
           />
         </div>
 
-        {/* Payment Status Filter Buttons */}
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
           {[
             { label: 'All', value: 'ALL' },
             { label: 'Paid', value: 'PAID' },
             { label: 'Pending', value: 'PENDING' },
-            { label: 'Refunded', value: 'REFUNDED' },
+            { label: 'Refunded', value: 'REFUNDED' }
           ].map((s) => (
             <button
               key={s.value}
@@ -116,11 +120,18 @@ export default function FestOrdersPage() {
         </div>
       </div>
 
-      {/* Orders Table */}
-      {filteredOrders.length === 0 ? (
+      {isLoading ? (
+        <div className="p-8 bg-white border border-[#E5EAF1] rounded-2xl text-center text-xs text-[#64748B]">
+          Loading fest orders...
+        </div>
+      ) : filteredOrders.length === 0 ? (
         <EmptyState
           title="No orders found"
-          description={searchQuery ? 'No transactions match your search filter.' : 'No orders have been placed for this fest yet.'}
+          description={
+            searchQuery
+              ? 'No transactions match your search filter.'
+              : 'No orders have been placed for this fest yet.'
+          }
         />
       ) : (
         <div className="bg-white border border-[#E5EAF1] rounded-2xl overflow-hidden shadow-xs">
@@ -141,15 +152,19 @@ export default function FestOrdersPage() {
                 {filteredOrders.map((order) => (
                   <tr key={order.id} className="hover:bg-slate-50/70 transition-colors">
                     <td className="py-3.5 px-4 font-mono text-xs font-bold text-[#111827]">
-                      {order.id}
+                      {order.id.slice(0, 8).toUpperCase()}
                     </td>
                     <td className="py-3.5 px-4">
                       <div className="font-semibold text-[#111827]">{order.buyerName}</div>
                       <div className="text-xs text-[#64748B]">{order.buyerEmail}</div>
                     </td>
                     <td className="py-3.5 px-4">
-                      <div className="font-medium text-[#111827] truncate max-w-xs">{order.eventName}</div>
-                      <div className="text-xs text-[#64748B]">{order.ticketQuantity}x {order.ticketType || 'Pass'}</div>
+                      <div className="font-medium text-[#111827] truncate max-w-xs">
+                        {order.eventName}
+                      </div>
+                      <div className="text-xs text-[#64748B]">
+                        {order.ticketQuantity}x {order.ticketType || 'Pass'}
+                      </div>
                     </td>
                     <td className="py-3.5 px-4 font-extrabold text-[#111827]">
                       {formatCurrency(order.amount)}
@@ -178,12 +193,11 @@ export default function FestOrdersPage() {
         </div>
       )}
 
-      {/* Order Details Modal */}
       {selectedOrder && (
         <Modal
           isOpen={!!selectedOrder}
           onClose={() => setSelectedOrder(null)}
-          title={`Order #${selectedOrder.id}`}
+          title={`Order #${selectedOrder.id.slice(0, 8).toUpperCase()}`}
           subtitle={`Placed on ${formatDateTime(selectedOrder.createdAt)}`}
         >
           <div className="space-y-4 text-left">
@@ -194,33 +208,43 @@ export default function FestOrdersPage() {
               </div>
               <div className="flex justify-between items-center text-xs">
                 <span className="text-[#64748B]">Total Amount:</span>
-                <span className="font-bold text-sm text-[#111827]">{formatCurrency(selectedOrder.amount)}</span>
+                <span className="font-bold text-sm text-[#111827]">
+                  {formatCurrency(selectedOrder.amount)}
+                </span>
               </div>
               <div className="flex justify-between items-center text-xs">
                 <span className="text-[#64748B]">Payment Method:</span>
-                <span className="font-medium text-[#111827]">{selectedOrder.paymentMethod || 'UPI Instant Verification'}</span>
+                <span className="font-medium text-[#111827]">
+                  {selectedOrder.paymentMethod || 'Online Payment'}
+                </span>
               </div>
             </div>
 
             <div className="space-y-1.5 text-xs">
-              <div className="font-bold text-[#111827] uppercase tracking-wider text-[10px] text-slate-400">
+              <div className="font-bold uppercase tracking-wider text-[10px] text-slate-400">
                 Buyer Contact
               </div>
               <div className="text-sm font-semibold text-[#111827]">{selectedOrder.buyerName}</div>
               <div className="text-[#64748B]">{selectedOrder.buyerEmail}</div>
-              <div className="text-[#64748B]">{selectedOrder.buyerPhone || '+91 98470 12345'}</div>
+              {selectedOrder.buyerPhone && (
+                <div className="text-[#64748B]">{selectedOrder.buyerPhone}</div>
+              )}
             </div>
 
             <div className="space-y-1.5 text-xs pt-2 border-t border-[#E5EAF1]">
-              <div className="font-bold text-[#111827] uppercase tracking-wider text-[10px] text-slate-400">
+              <div className="font-bold uppercase tracking-wider text-[10px] text-slate-400">
                 Purchased Tickets
               </div>
               <div className="p-3 bg-white border border-[#E5EAF1] rounded-xl flex items-center justify-between">
                 <div>
                   <div className="font-bold text-[#111827]">{selectedOrder.eventName}</div>
-                  <div className="text-[11px] text-[#64748B]">{selectedOrder.ticketQuantity}x {selectedOrder.ticketType || 'Standard Registration'}</div>
+                  <div className="text-[11px] text-[#64748B]">
+                    {selectedOrder.ticketQuantity}x {selectedOrder.ticketType || 'Standard Registration'}
+                  </div>
                 </div>
-                <div className="font-extrabold text-[#111827]">{formatCurrency(selectedOrder.amount)}</div>
+                <div className="font-extrabold text-[#111827]">
+                  {formatCurrency(selectedOrder.amount)}
+                </div>
               </div>
             </div>
 

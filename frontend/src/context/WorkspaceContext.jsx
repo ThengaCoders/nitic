@@ -1,6 +1,11 @@
-import React, { createContext, useContext, useMemo } from 'react';
+import { createContext, useContext, useMemo } from 'react';
 import { useLocation, useParams } from 'react-router-dom';
-import { mockDb } from '../data/mockData';
+import {
+  useEditorFestQuery,
+  useFestEventQuery,
+  useFestQuery,
+  useStandaloneEventQuery
+} from '../hooks/useOrganizerQueries';
 import { WORKSPACE_TYPES } from '../utils/constants';
 
 const WorkspaceContext = createContext(null);
@@ -12,53 +17,63 @@ export function WorkspaceProvider({ children }) {
   const { festId: routeFestId, eventId: routeEventId } = params;
   const path = location.pathname;
 
-  // Fallback regex parsing to guarantee festId and eventId are always captured even in layout routes
   const festMatch = path.match(/\/(?:editor\/)?fests\/([^/]+)/);
   const festId = routeFestId || (festMatch ? festMatch[1] : null);
 
   const eventMatch = path.match(/\/events\/([^/]+)/);
   const standaloneMatch = path.match(/\/standalone-events\/([^/]+)/);
-  const eventId = routeEventId || (eventMatch ? eventMatch[1] : (standaloneMatch ? standaloneMatch[1] : null));
+  const eventId =
+    routeEventId || (eventMatch ? eventMatch[1] : standaloneMatch ? standaloneMatch[1] : null);
+
+  const isEditorFestRoute = path.startsWith('/app/editor/fests/');
+  const isChildEventRoute = path.includes('/events/') && Boolean(festId) && Boolean(eventId);
+  const isFestRoute = !isEditorFestRoute && path.startsWith('/app/fests/') && Boolean(festId);
+  const isStandaloneRoute = path.startsWith('/app/standalone-events/') && Boolean(eventId);
+
+  const { data: editorFest } = useEditorFestQuery(festId, isEditorFestRoute);
+  const { data: ownerFest } = useFestQuery(festId, isFestRoute || isChildEventRoute);
+  const { data: childEvent } = useFestEventQuery(festId, eventId, isChildEventRoute);
+  const { data: standaloneEvent } = useStandaloneEventQuery(eventId, isStandaloneRoute);
 
   const workspaceInfo = useMemo(() => {
     // 1. Editor Fest Workspace: /app/editor/fests/:festId/events
-    if (path.startsWith('/app/editor/fests/')) {
-      const fest = festId ? mockDb.getFestById(festId) : null;
+    if (isEditorFestRoute) {
       return {
         type: WORKSPACE_TYPES.EDITOR_FEST,
-        fest,
+        fest: editorFest || null,
         event: null,
-        title: fest ? fest.name : 'Editor Access',
+        title: editorFest ? editorFest.name : 'Editor Access',
         breadcrumbs: [
           { label: 'Dashboard', path: '/app/dashboard' },
           { label: 'Editor Access', path: '/app/editor-access' },
-          ...(fest ? [{ label: fest.name, path: `/app/editor/fests/${fest.id}/events` }] : []),
+          ...(editorFest
+            ? [{ label: editorFest.name, path: `/app/editor/fests/${editorFest.id}/events` }]
+            : []),
           { label: 'Events' }
         ]
       };
     }
 
     // 2. Child Event Workspace: /app/fests/:festId/events/:eventId/...
-    if (path.includes('/events/') && festId && eventId) {
-      const fest = mockDb.getFestById(festId);
-      const event = mockDb.getChildEventById(eventId);
+    if (isChildEventRoute) {
       return {
         type: WORKSPACE_TYPES.CHILD_EVENT,
-        fest,
-        event,
-        title: event ? event.name : 'Event Workspace',
+        fest: ownerFest || null,
+        event: childEvent || null,
+        title: childEvent ? childEvent.name : 'Event Workspace',
         breadcrumbs: [
           { label: 'Dashboard', path: '/app/dashboard' },
           { label: 'Fests', path: '/app/fests' },
-          ...(fest ? [{ label: fest.name, path: `/app/fests/${fest.id}/overview` }] : []),
-          ...(event ? [{ label: event.name }] : [])
+          ...(ownerFest
+            ? [{ label: ownerFest.name, path: `/app/fests/${ownerFest.id}/overview` }]
+            : []),
+          ...(childEvent ? [{ label: childEvent.name }] : [])
         ]
       };
     }
 
     // 3. Fest Workspace: /app/fests/:festId/...
-    if (path.startsWith('/app/fests/') && festId) {
-      const fest = mockDb.getFestById(festId);
+    if (isFestRoute) {
       const section = path.split('/')[4] || 'overview';
       const sectionLabels = {
         overview: 'Overview',
@@ -71,21 +86,22 @@ export function WorkspaceProvider({ children }) {
 
       return {
         type: WORKSPACE_TYPES.FEST,
-        fest,
+        fest: ownerFest || null,
         event: null,
-        title: fest ? fest.name : 'Fest Workspace',
+        title: ownerFest ? ownerFest.name : 'Fest Workspace',
         breadcrumbs: [
           { label: 'Dashboard', path: '/app/dashboard' },
           { label: 'Fests', path: '/app/fests' },
-          ...(fest ? [{ label: fest.name, path: `/app/fests/${fest.id}/overview` }] : []),
+          ...(ownerFest
+            ? [{ label: ownerFest.name, path: `/app/fests/${ownerFest.id}/overview` }]
+            : []),
           ...(sectionLabels[section] ? [{ label: sectionLabels[section] }] : [])
         ]
       };
     }
 
     // 4. Standalone Event Workspace: /app/standalone-events/:eventId/...
-    if (path.startsWith('/app/standalone-events/') && eventId) {
-      const event = mockDb.getStandaloneEventById(eventId);
+    if (isStandaloneRoute) {
       const section = path.split('/')[4] || 'overview';
       const sectionLabels = {
         overview: 'Overview',
@@ -98,18 +114,25 @@ export function WorkspaceProvider({ children }) {
       return {
         type: WORKSPACE_TYPES.STANDALONE_EVENT,
         fest: null,
-        event,
-        title: event ? event.name : 'Standalone Event',
+        event: standaloneEvent || null,
+        title: standaloneEvent ? standaloneEvent.name : 'Standalone Event',
         breadcrumbs: [
           { label: 'Dashboard', path: '/app/dashboard' },
           { label: 'Standalone Events', path: '/app/standalone-events' },
-          ...(event ? [{ label: event.name, path: `/app/standalone-events/${event.id}/overview` }] : []),
+          ...(standaloneEvent
+            ? [
+                {
+                  label: standaloneEvent.name,
+                  path: `/app/standalone-events/${standaloneEvent.id}/overview`
+                }
+              ]
+            : []),
           ...(sectionLabels[section] ? [{ label: sectionLabels[section] }] : [])
         ]
       };
     }
 
-    // 5. Account Workspace (Default): /app/dashboard, /app/fests, /app/standalone-events, etc.
+    // 5. Account Workspace (Default)
     const accountSection = path.split('/')[2] || 'dashboard';
     const accountLabels = {
       dashboard: 'Dashboard',
@@ -126,10 +149,22 @@ export function WorkspaceProvider({ children }) {
       title: accountLabels[accountSection] || 'Account',
       breadcrumbs: [
         { label: 'Dashboard', path: '/app/dashboard' },
-        ...(accountSection !== 'dashboard' && accountLabels[accountSection] ? [{ label: accountLabels[accountSection] }] : [])
+        ...(accountSection !== 'dashboard' && accountLabels[accountSection]
+          ? [{ label: accountLabels[accountSection] }]
+          : [])
       ]
     };
-  }, [path, festId, eventId]);
+  }, [
+    path,
+    isEditorFestRoute,
+    isChildEventRoute,
+    isFestRoute,
+    isStandaloneRoute,
+    editorFest,
+    ownerFest,
+    childEvent,
+    standaloneEvent
+  ]);
 
   return <WorkspaceContext.Provider value={workspaceInfo}>{children}</WorkspaceContext.Provider>;
 }

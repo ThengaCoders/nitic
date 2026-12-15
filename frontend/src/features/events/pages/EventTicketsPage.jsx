@@ -11,7 +11,7 @@ import {
   Check,
   AlertCircle
 } from 'lucide-react';
-import { mockDb } from '../../../data/mockData';
+import { useFestEventQuery } from '../../../hooks/useOrganizerQueries';
 import { formatCurrency } from '../../../utils/formatCurrency';
 import StatusBadge from '../../../components/ui/StatusBadge';
 import Button from '../../../components/ui/Button';
@@ -22,8 +22,8 @@ import EmptyState from '../../../components/ui/EmptyState';
 
 export default function EventTicketsPage() {
   const { festId, eventId } = useParams();
-  const event = mockDb.getChildEventById(eventId);
-  const [tickets, setTickets] = useState(() => mockDb.getTicketsByEventId(eventId));
+  const { data: event } = useFestEventQuery(festId, eventId);
+  const [tickets, setTickets] = useState([]);
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [editingTicket, setEditingTicket] = useState(null);
   const [deleteTicketTarget, setDeleteTicketTarget] = useState(null);
@@ -42,24 +42,32 @@ export default function EventTicketsPage() {
     e.preventDefault();
     if (!formData.name.trim()) return;
 
+    const normalizedPrice = formData.type === 'Free' ? 0 : Number(formData.price);
+    const normalizedCapacity = Number(formData.capacity);
+
     if (editingTicket) {
-      mockDb.updateTicket(editingTicket.id, {
-        ...formData,
-        price: formData.type === 'Free' ? 0 : Number(formData.price),
-        capacity: Number(formData.capacity),
-      });
+      setTickets((prev) =>
+        prev.map((t) =>
+          t.id === editingTicket.id
+            ? { ...t, ...formData, price: normalizedPrice, capacity: normalizedCapacity }
+            : t
+        )
+      );
       setEditingTicket(null);
     } else {
-      mockDb.createTicket({
-        eventId,
-        ...formData,
-        price: formData.type === 'Free' ? 0 : Number(formData.price),
-        capacity: Number(formData.capacity),
-        sold: 0,
-      });
+      setTickets((prev) => [
+        ...prev,
+        {
+          id: `tkt-${Date.now()}`,
+          eventId,
+          ...formData,
+          price: normalizedPrice,
+          capacity: normalizedCapacity,
+          sold: 0
+        }
+      ]);
     }
 
-    setTickets(mockDb.getTicketsByEventId(eventId));
     setCreateModalOpen(false);
     setFormData({
       name: '',
@@ -88,14 +96,14 @@ export default function EventTicketsPage() {
 
   const handleToggleStatus = (ticket) => {
     const nextStatus = ticket.status === 'Active' ? 'Inactive' : 'Active';
-    mockDb.updateTicket(ticket.id, { status: nextStatus });
-    setTickets(mockDb.getTicketsByEventId(eventId));
+    setTickets((prev) =>
+      prev.map((t) => (t.id === ticket.id ? { ...t, status: nextStatus } : t))
+    );
   };
 
   const handleDeleteTicket = () => {
     if (!deleteTicketTarget) return;
-    mockDb.deleteTicket(deleteTicketTarget.id);
-    setTickets(mockDb.getTicketsByEventId(eventId));
+    setTickets((prev) => prev.filter((t) => t.id !== deleteTicketTarget.id));
     setDeleteTicketTarget(null);
   };
 
