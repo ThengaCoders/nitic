@@ -153,13 +153,11 @@ async function createOrder(registrationId) {
 // Shared helpers used by /verify, the webhook and the expiry job
 // ---------------------------------------------------------------------------
 async function ensureTicket(registrationId) {
-  const existing = await prisma.ticket.findUnique({ where: { registrationId } });
-  if (existing) return existing;
   try {
     return await ticketService.generateTicket(registrationId);
   } catch (err) {
-    console.warn('ensureTicket:', err.message);
-    return prisma.ticket.findUnique({ where: { registrationId } });
+    console.error('ensureTicket failed:', registrationId, err.message);
+    return null;
   }
 }
 
