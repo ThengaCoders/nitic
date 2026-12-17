@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { Routes, Route, Navigate, Outlet } from 'react-router-dom';
 
 // Layout & Context
@@ -37,6 +38,13 @@ import StandaloneOrdersPage from '../features/standalone-events/pages/Standalone
 import StandaloneAttendeesPage from '../features/standalone-events/pages/StandaloneAttendeesPage';
 import StandaloneSettingsPage from '../features/standalone-events/pages/StandaloneSettingsPage';
 
+// Gate check-in (verifier passes)
+import FestCheckInPage from '../features/check-in/pages/FestCheckInPage';
+import StandaloneCheckInPage from '../features/check-in/pages/StandaloneCheckInPage';
+
+// Volunteer scanner: its code and the QR decoder load only when /scan is opened
+const ScannerPage = lazy(() => import('../features/check-in/pages/ScannerPage'));
+
 function DashboardLayoutWrapper() {
   const { isAuthenticated, isAuthLoading } = useAuth();
 
@@ -74,6 +82,16 @@ export default function AppRoutes() {
       <Route path="/get-started" element={<LandingPage />} />
       <Route path="/signup" element={<LandingPage />} />
       <Route path="/register" element={<LandingPage />} />
+
+      {/* Gate scanner for volunteers with a verifier pass (no organizer login) */}
+      <Route
+        path="/scan"
+        element={
+          <Suspense fallback={<div className="min-h-screen bg-slate-950" />}>
+            <ScannerPage />
+          </Suspense>
+        }
+      />
 
       {/* Authenticated Dashboard Application */}
       <Route path="/app" element={<DashboardLayoutWrapper />}>
@@ -128,6 +146,14 @@ export default function AppRoutes() {
           }
         />
         <Route
+          path="fests/:festId/check-in"
+          element={
+            <RoleGuard requiredSection="owner-only">
+              <FestCheckInPage />
+            </RoleGuard>
+          }
+        />
+        <Route
           path="fests/:festId/settings"
           element={
             <RoleGuard requiredSection="owner-only">
@@ -176,6 +202,7 @@ export default function AppRoutes() {
         <Route path="standalone-events/:eventId/orders" element={<StandaloneOrdersPage />} />
         <Route path="standalone-events/:eventId/attendees" element={<StandaloneAttendeesPage />} />
         <Route path="standalone-events/:eventId/settings" element={<StandaloneSettingsPage />} />
+        <Route path="standalone-events/:eventId/check-in" element={<StandaloneCheckInPage />} />
 
         {/* 5. Delegated Editor Experience (For external fests) */}
         <Route

@@ -5,6 +5,7 @@ require("dotenv").config();
 
 const publicEventRoutes = require("./routes/publicEventRoutes");
 const organizerRoutes = require("./routes/organizer");
+const verifierRoutes = require("./routes/verifierRoutes");
 const { AppError } = require("./utils/httpErrors");
 
 const app = express();
@@ -45,6 +46,9 @@ app.use(cors(frontendCorsOptions));
 
 // Organizer Control Panel API
 app.use("/api/organizer", organizerRoutes);
+
+// Gate scanner API for volunteers holding a verifier pass (scanner page lives in the frontend)
+app.use("/api/verifier", verifierRoutes);
 
 app.get("/", (req, res) => {
     res.json({

@@ -81,6 +81,7 @@ export function WorkspaceProvider({ children }) {
         orders: 'Orders',
         attendees: 'Attendees',
         team: 'Team Settings',
+        'check-in': 'Gate Check-in',
         settings: 'Settings'
       };
 
@@ -108,6 +109,7 @@ export function WorkspaceProvider({ children }) {
         tickets: 'Tickets',
         orders: 'Orders',
         attendees: 'Attendees',
+        'check-in': 'Gate Check-in',
         settings: 'Settings'
       };
 

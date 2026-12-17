@@ -190,6 +190,13 @@ test('registerParticipant: successful free registration generates ticket immedia
   assert.ok(res.data.data.registrationId);
   assert.ok(res.data.data.ticket);
   assert.ok(res.data.data.ticket.qrToken);
+
+  // The fest website always gets the full ticket back, even when email is not sent.
+  assert.match(res.data.data.ticket.qrCodeDataUrl, /^data:image\/png;base64,/);
+  assert.equal(res.data.data.participant.email, 'diana@example.com');
+  assert.ok(res.data.data.event.name);
+  assert.deepEqual(res.data.data.email, { sent: false, reason: 'EMAIL_NOT_CONFIGURED' });
+  assert.match(res.data.message, /could not email/);
 });
 
 test('registerParticipant: paid registration requires payment and does not generate ticket', async () => {
@@ -257,3 +264,35 @@ test('registerParticipant: rejects when event capacity is reached', async () => 
   assert.equal(res.data.success, false);
   assert.match(res.data.message, /capacity has been reached/);
 });
+
+const SERVICE_ERROR_CASES = [
+  { code: 'ALREADY_REGISTERED', status: 409, message: /already registered/ },
+  { code: 'EVENT_FULL', status: 400, message: /capacity has been reached/ },
+  { code: 'REGISTRATION_CLOSED', status: 422, message: /closed/ },
+  { code: 'REGISTRATION_REJECTED', status: 403, message: /rejected/ },
+  { code: 'EVENT_NOT_FOUND', status: 404, message: /not found/ }
+];
+
+for (const { code, status, message } of SERVICE_ERROR_CASES) {
+  test(`registerParticipant: maps service error ${code} to HTTP ${status}`, async () => {
+    const { req, res } = createMockReqRes({
+      params: { eventId: 'evt_101' },
+      body: {
+        name: 'Diana Prince',
+        email: `${code.toLowerCase()}@themyscira.com`,
+        fields: {
+          college: 'Themyscira U',
+          phoneNumber: '+15550001111',
+          agreeTerms: true
+        }
+      }
+    });
+
+    await registerParticipant(req, res);
+
+    assert.equal(res.statusCode, status);
+    assert.equal(res.data.success, false);
+    assert.equal(res.data.code, code);
+    assert.match(res.data.message, message);
+  });
+}

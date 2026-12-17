@@ -198,8 +198,25 @@ async function getRegistrationFields(eventId) {
  * 5. Rollback & Errors:
  *    - If any step fails, roll back the transaction and throw an error.
  */
+const SIMULATED_SERVICE_ERRORS = {
+  EVENT_NOT_FOUND: 'Event not found.',
+  REGISTRATION_CLOSED: 'Registration has closed.',
+  EVENT_FULL: 'Event registration is closed because capacity has been reached.',
+  ALREADY_REGISTERED: 'You are already registered for this event.',
+  REGISTRATION_REJECTED: 'This registration was rejected by the organizer.'
+};
+
 async function createRegistration(eventId, data) {
   // TODO: [COLLEAGUE IMPLEMENTATION] Replace placeholder with transactional Prisma implementation
+
+  // Simulate service errors raised inside the real locked transaction,
+  // keyed by the participant email local part (e.g. "event_full@x.com").
+  const simulatedCode = String(data.participant.email || '').split('@')[0].toUpperCase();
+  if (SIMULATED_SERVICE_ERRORS[simulatedCode]) {
+    const err = new Error(SIMULATED_SERVICE_ERRORS[simulatedCode]);
+    err.code = simulatedCode;
+    throw err;
+  }
 
   // Placeholder stub returning created registration details:
   const registrationId = `reg_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
