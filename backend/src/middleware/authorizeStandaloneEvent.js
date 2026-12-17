@@ -21,9 +21,9 @@ const requireStandaloneOwner = asyncHandler(async (req, _res, next) => {
     }
   });
 
-  if (!event || event.festId !== null) {
-    throw new AppError(404, 'EVENT_NOT_FOUND', 'Standalone event not found.');
-  }
+    if (!event || event.festId !== null || event.archivedAt) {
+      throw new AppError(404, 'EVENT_NOT_FOUND', 'Standalone event not found.');
+    }
 
   if (event.createdById !== req.user.id) {
     throw new AppError(

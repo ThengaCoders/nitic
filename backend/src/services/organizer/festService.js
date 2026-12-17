@@ -190,7 +190,11 @@ async function deleteFest(fest) {
     });
 
     for (const ev of childEvents) {
-      await deleteEventCascade(tx, ev);
+      const { archived } = await deleteEventCascade(tx, ev);
+      if (archived) {
+        throw new AppError(409, 'FEST_HAS_PAYMENT_RECORDS',
+          'This fest has events with payment records, so the fest cannot be deleted.');
+      }
     }
 
     await tx.fest.delete({ where: { id: fest.id } });
@@ -231,7 +235,7 @@ async function getFestAttendees(festId) {
   const registrations = await prisma.registration.findMany({
     where: {
       status: RegistrationStatus.CONFIRMED,
-      event: { festId }
+      event: { festId, archivedAt: null }
     },
     include: {
       participant: true,

@@ -36,7 +36,7 @@ async function getPublicEvent(eventId) {
   if (!UUID_RE.test(eventId)) return null;
 
   const event = await prisma.event.findUnique({ where: { id: eventId } });
-  if (!event) return null;
+  if (!event || event.archivedAt) return null;
 
   const currentRegistrationsCount = await countHeldSeats(prisma, eventId);
 
