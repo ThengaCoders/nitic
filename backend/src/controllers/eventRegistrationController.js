@@ -12,6 +12,7 @@ const {
   createRegistration,
   ticketService
 } = require('../services/eventRegistrationService');
+const paymentService = require('../services/paymentService');
 
 // =============================================================================
 // VALIDATION HELPERS
@@ -475,22 +476,22 @@ async function registerParticipant(req, res) {
 
     // 7. Check registrationFee
     // If registrationFee > 0, return paymentRequired: true and pending registration details. Do not generate ticket.
-    if (!isFree) {
-      return res.status(201).json({
-        success: true,
-        paymentRequired: true,
-        message: 'Registration submitted successfully. Payment is required to confirm your registration and issue a ticket.',
-        data: {
-          registrationId: registration.id,
-          status: registration.status,
-          fee: event.registrationFee,
-          participant: {
-            name: participantName.trim(),
-            email: participantEmail.trim().toLowerCase()
-          }
-        }
-      });
+    // Paid event: create Razorpay order
+if (!isFree) {
+  const order = await paymentService.createOrder(registration.id);
+
+  return res.status(201).json({
+    success: true,
+    paymentRequired: true,
+    message: 'Registration submitted. Complete payment to confirm your registration.',
+    data: {
+      registrationId: registration.id,
+      status: registration.status,
+      fee: event.registrationFee,
+      order
     }
+  });
+}
 
     // If registrationFee === 0, proceed with ticket generation
     const ticketResult = await generateTicketForRegistration(registration.id);
