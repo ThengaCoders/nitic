@@ -24,6 +24,11 @@ const {
   getFestEventOrders,
   getFestEventAttendees
 } = require('../../controllers/organizer/festEventController');
+const {
+  listVerifierPasses,
+  createVerifierPass,
+  revokeVerifierPass
+} = require('../../controllers/organizer/verifierPassController');
 
 const router = express.Router();
 
@@ -43,6 +48,11 @@ router.get('/:festId/attendees', requireFestOwner, getFestAttendees);
 router.get('/:festId/members', requireFestOwner, listMembers);
 router.post('/:festId/members', requireFestOwner, inviteMember);
 router.delete('/:festId/members/:memberId', requireFestOwner, removeMember);
+
+// Gate verifier passes: owner only
+router.get('/:festId/verifier-passes', requireFestOwner, listVerifierPasses);
+router.post('/:festId/verifier-passes', requireFestOwner, createVerifierPass);
+router.post('/:festId/verifier-passes/:passId/revoke', requireFestOwner, revokeVerifierPass);
 
 // Fest events: owner OR invited editor can list, create, update, and delete events
 router.get('/:festId/events', requireFestOwnerOrEditor, listFestEvents);

@@ -10,6 +10,11 @@ const {
   getStandaloneEventOrders,
   getStandaloneEventAttendees
 } = require('../../controllers/organizer/standaloneEventController');
+const {
+  listVerifierPasses,
+  createVerifierPass,
+  revokeVerifierPass
+} = require('../../controllers/organizer/verifierPassController');
 
 const router = express.Router();
 
@@ -21,5 +26,8 @@ router.patch('/:eventId', requireStandaloneOwner, updateStandaloneEvent);
 router.delete('/:eventId', requireStandaloneOwner, deleteStandaloneEvent);
 router.get('/:eventId/orders', requireStandaloneOwner, getStandaloneEventOrders);
 router.get('/:eventId/attendees', requireStandaloneOwner, getStandaloneEventAttendees);
+router.get('/:eventId/verifier-passes', requireStandaloneOwner, listVerifierPasses);
+router.post('/:eventId/verifier-passes', requireStandaloneOwner, createVerifierPass);
+router.post('/:eventId/verifier-passes/:passId/revoke', requireStandaloneOwner, revokeVerifierPass);
 
 module.exports = router;

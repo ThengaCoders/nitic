@@ -1,5 +1,4 @@
-import React from 'react';
-import { NavLink, Link, useNavigate } from 'react-router-dom';
+import { NavLink, Link } from 'react-router-dom';
 import { 
   LayoutDashboard, 
   Calendar, 
@@ -10,7 +9,7 @@ import {
   Ticket, 
   ShoppingBag, 
   UserCheck, 
-  ExternalLink 
+  ScanLine
 } from 'lucide-react';
 import niticLogo from '../../assets/nitic.svg';
 import { useWorkspace } from '../../context/WorkspaceContext';
@@ -20,7 +19,6 @@ import { WORKSPACE_TYPES } from '../../utils/constants';
 export default function Sidebar({ onCloseMobile }) {
   const { type, fest, event } = useWorkspace();
   const { currentUser } = useAuth();
-  const navigate = useNavigate();
 
   const handleNavClick = () => {
     if (onCloseMobile) onCloseMobile();
@@ -217,6 +215,10 @@ export default function Sidebar({ onCloseMobile }) {
               <Users className="w-4 h-4" />
               <span>Team Settings</span>
             </NavLink>
+            <NavLink to={`/app/fests/${fest.id}/check-in`} className={navItemClass} onClick={handleNavClick}>
+              <ScanLine className="w-4 h-4" />
+              <span>Gate Check-in</span>
+            </NavLink>
             <NavLink to={`/app/fests/${fest.id}/settings`} className={navItemClass} onClick={handleNavClick}>
               <Settings className="w-4 h-4" />
               <span>Settings</span>
@@ -277,6 +279,10 @@ export default function Sidebar({ onCloseMobile }) {
             <NavLink to={`/app/standalone-events/${event.id}/attendees`} className={navItemClass} onClick={handleNavClick}>
               <UserCheck className="w-4 h-4" />
               <span>Attendees</span>
+            </NavLink>
+            <NavLink to={`/app/standalone-events/${event.id}/check-in`} className={navItemClass} onClick={handleNavClick}>
+              <ScanLine className="w-4 h-4" />
+              <span>Gate Check-in</span>
             </NavLink>
             <NavLink to={`/app/standalone-events/${event.id}/settings`} className={navItemClass} onClick={handleNavClick}>
               <Settings className="w-4 h-4" />

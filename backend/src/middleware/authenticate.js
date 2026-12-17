@@ -13,7 +13,8 @@ const requireAuth = asyncHandler(async (req, _res, next) => {
 
   const token = authHeader.slice(7).trim();
   const payload = verifyJwt(token);
-  if (!payload || !isValidUuid(payload.sub)) {
+  // Organizer tokens carry no `typ`; verifier session tokens (typ: 'verifier') must not pass here.
+  if (!payload || payload.typ || !isValidUuid(payload.sub)) {
     throw new AppError(401, 'INVALID_TOKEN', 'Invalid or expired authentication token.');
   }
 

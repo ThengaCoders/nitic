@@ -3,7 +3,9 @@ import { Check, Code2, Copy } from 'lucide-react';
 import Modal from '../ui/Modal';
 import Button from '../ui/Button';
 
-const WIDGET_BASE_URL = 'https://nitic.onrender.com';
+// Backend that serves widget.js and the public API. Override with VITE_WIDGET_BASE_URL
+// (e.g. http://localhost:5000) to test snippets against a local backend.
+const WIDGET_BASE_URL = (import.meta.env.VITE_WIDGET_BASE_URL || 'https://nitic.onrender.com').replace(/\/$/, '');
 
 function escapeAttr(value) {
   return String(value ?? '')

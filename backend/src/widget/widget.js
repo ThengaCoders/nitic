@@ -441,6 +441,7 @@
             submitting: false,
             successData: result
           });
+          this.emitRegistered(result);
         } catch (err) {
           this.setError(err.message || 'Network error occurred during registration. Please try again.');
         }
@@ -735,6 +736,38 @@
             border: 1px solid #e5e7eb;
             border-radius: 6px;
             text-align: center;
+          }
+          .qr-image {
+            display: block;
+            width: 220px;
+            height: 220px;
+            max-width: 100%;
+            margin: 0 auto 10px;
+            image-rendering: pixelated;
+          }
+          .btn-download {
+            display: inline-block;
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: #2563eb;
+            text-decoration: none;
+            padding: 6px 12px;
+            border: 1px solid #bfdbfe;
+            border-radius: 6px;
+            background: #eff6ff;
+          }
+          .email-note {
+            font-size: 0.85rem;
+            color: #4b5563;
+            margin: 12px 0;
+            line-height: 1.4;
+          }
+          .email-note-warn {
+            color: #92400e;
+            background: #fffbeb;
+            border: 1px solid #fde68a;
+            border-radius: 6px;
+            padding: 8px 10px;
           }
           .qr-placeholder-symbol {
             font-size: 42px;
@@ -1096,42 +1129,71 @@
           `;
         }
 
-        // Confirmed Free Registration View
+        // Confirmed Free Registration View: the full ticket is shown here whether or
+        // not the confirmation email went out, so the participant can always save it.
         const ticket = data.ticket || {};
+        const event = data.event || {};
+        const email = data.email || {};
+        const qrSrc = typeof ticket.qrCodeDataUrl === 'string' && ticket.qrCodeDataUrl.indexOf('data:image/png;base64,') === 0
+          ? ticket.qrCodeDataUrl
+          : '';
+        const ticketRef = String(ticket.id || '').slice(0, 8).toUpperCase();
+        const eventTitle = event.festName ? `${event.name} · ${event.festName}` : (event.name || '');
+        const when = [event.date ? new Date(`${event.date}T00:00:00Z`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : '', event.time || '']
+          .filter(Boolean)
+          .join(' · ');
+        const emailNote = email.sent
+          ? `We've also emailed this ticket to <strong>${this.escapeHtml((data.participant || {}).email || 'you')}</strong>.`
+          : `<strong>Save this ticket now</strong>: we couldn't email it to you. Download the QR code or take a screenshot.`;
+
         return `
           <div class="success-card">
             <div class="success-icon-badge">&#10003;</div>
-            <h3 class="success-title">Registration Confirmed!</h3>
-            <p class="success-description">
-              You're all set! Your ticket has been issued and confirmed.
-            </p>
-            <div class="ticket-box">
-              <div class="ticket-row">
-                <span class="ticket-label">Registration ID</span>
-                <span class="ticket-value">${this.escapeHtml(data.registrationId || 'N/A')}</span>
-              </div>
-              <div class="ticket-row">
-                <span class="ticket-label">Ticket ID</span>
-                <span class="ticket-value">${this.escapeHtml(ticket.id || 'N/A')}</span>
-              </div>
-              <div class="ticket-row">
-                <span class="ticket-label">Status</span>
-                <span class="ticket-value" style="color: #059669;">${this.escapeHtml(data.status || 'CONFIRMED')}</span>
-              </div>
-              <div class="ticket-row">
-                <span class="ticket-label">Issued At</span>
-                <span class="ticket-value">${ticket.issuedAt ? new Date(ticket.issuedAt).toLocaleString() : new Date().toLocaleString()}</span>
-              </div>
+            <h3 class="success-title">You're registered!</h3>
+            <p class="success-description">Show this QR code at the entry gate. It can be used once.</p>
 
-              <div class="qr-mock-box">
-                <div class="qr-placeholder-symbol">&#9638;</div>
-                <div style="font-size: 0.8rem; color: #6b7280; margin-bottom: 4px;">Entry QR Token</div>
-                <div class="qr-token-label">${this.escapeHtml(ticket.qrToken || 'TOKEN_PLACEHOLDER')}</div>
+            <div class="qr-mock-box">
+              ${qrSrc
+                ? `<img class="qr-image" src="${this.escapeHtml(qrSrc)}" alt="Entry QR code" width="220" height="220" />`
+                : `<div class="qr-token-label">${this.escapeHtml(ticket.qrToken || '')}</div>`}
+              ${qrSrc
+                ? `<a class="btn-download" href="${this.escapeHtml(qrSrc)}" download="ticket-${this.escapeHtml(ticketRef || 'nitic')}.png">Download ticket QR</a>`
+                : ''}
+            </div>
+
+            <div class="ticket-box">
+              ${eventTitle ? `<div class="ticket-row"><span class="ticket-label">Event</span><span class="ticket-value">${this.escapeHtml(eventTitle)}</span></div>` : ''}
+              ${when ? `<div class="ticket-row"><span class="ticket-label">When</span><span class="ticket-value">${this.escapeHtml(when)}</span></div>` : ''}
+              ${event.venue ? `<div class="ticket-row"><span class="ticket-label">Venue</span><span class="ticket-value">${this.escapeHtml(event.venue)}</span></div>` : ''}
+              ${(data.participant || {}).name ? `<div class="ticket-row"><span class="ticket-label">Attendee</span><span class="ticket-value">${this.escapeHtml(data.participant.name)}</span></div>` : ''}
+              <div class="ticket-row">
+                <span class="ticket-label">Ticket</span>
+                <span class="ticket-value">${this.escapeHtml(ticketRef || 'N/A')}</span>
               </div>
             </div>
+
+            <p class="email-note ${email.sent ? '' : 'email-note-warn'}">${emailNote}</p>
             <button id="btn-register-another" class="btn-secondary">Register Another Participant</button>
           </div>
         `;
+      }
+
+      /**
+       * Lets the host fest website react to a registration, e.g.
+       *   document.addEventListener('nitic:registered', (e) => console.log(e.detail));
+       * detail is the API's `data` plus `paymentRequired` and `eventId`.
+       */
+      emitRegistered(result) {
+        try {
+          const detail = Object.assign({}, result.data || {}, {
+            eventId: this.eventId,
+            paymentRequired: Boolean(result.paymentRequired)
+          });
+          const target = this.container || document;
+          target.dispatchEvent(new CustomEvent('nitic:registered', { detail, bubbles: true, composed: true }));
+        } catch (err) {
+          console.error('[EventRegistrationWidget] Failed to dispatch nitic:registered', err);
+        }
       }
 
       escapeHtml(str) {
