@@ -12,6 +12,9 @@ const {
   createRegistration,
   ticketService
 } = require('../services/eventRegistrationService');
+const { sendEmail } = require('../services/mailService');
+const { buildTicketEmail } = require('../emails/ticketEmail');
+const { buildTicketQr } = require('../utils/ticketQr');
 const paymentService = require('../services/paymentService');
 
 // =============================================================================
@@ -19,6 +22,16 @@ const paymentService = require('../services/paymentService');
 // =============================================================================
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// HTTP statuses for error codes thrown by eventRegistrationService.createRegistration.
+// Statuses match the controller's own pre-checks for the same conditions.
+const REGISTRATION_ERROR_STATUS = Object.freeze({
+  EVENT_NOT_FOUND: 404,
+  REGISTRATION_CLOSED: 422,
+  EVENT_FULL: 400,
+  ALREADY_REGISTERED: 409,
+  REGISTRATION_REJECTED: 403
+});
 const PHONE_REGEX = /^\+?[0-9\s\-()]{7,25}$/;
 
 /**
@@ -65,28 +78,55 @@ function extractAllowedOptionValues(options) {
 // =============================================================================
 
 /**
- * Helper function to trigger ticket generation for confirmed free registrations.
- * Call this function only for confirmed free registrations.
- * 
+ * Issues the ticket for a confirmed registration, renders its QR code and
+ * emails it to the participant.
+ *
+ * Only ticket issuance can fail this call. QR rendering and email are
+ * best-effort: the ticket (with its QR) is always returned so the widget can
+ * show it on the fest website even when the email does not go out.
+ *
  * @param {string} registrationId
- * @returns {Promise<{ ticketGenerated: boolean, ticket: object }>}
+ * @param {object} [context]
+ * @param {{ name: string, email: string }} [context.participant]
+ * @param {object} [context.event] event as returned by getPublicEvent
+ * @returns {Promise<{ ticketGenerated: boolean, ticket: object, email: { sent: boolean, reason?: string } }>}
  */
-async function generateTicketForRegistration(registrationId) {
+async function generateTicketForRegistration(registrationId, context = {}) {
   if (!registrationId) {
     throw new Error('registrationId is required for ticket generation');
   }
 
-  // ===========================================================================
-  // TODO: [COLLEAGUE IMPLEMENTATION]
-  // 1. Invoke your service-layer ticket generation function:
-  // 2. Add any platform-specific notification triggers (e.g., send confirmation email).
-  // 3. Return the generated ticket object to be included in the response.
-  // ===========================================================================
   const ticket = await ticketService.generateTicket(registrationId);
+
+  let qr = null;
+  try {
+    qr = await buildTicketQr(ticket.qrToken);
+  } catch (err) {
+    console.error(`Failed to render QR for ticket ${ticket.id}:`, err);
+  }
+
+  let email = { sent: false, reason: 'EMAIL_NOT_ATTEMPTED' };
+  if (qr && context.participant && context.event) {
+    email = await sendEmail(
+      buildTicketEmail({
+        participant: context.participant,
+        event: context.event,
+        ticket,
+        qrPng: qr.pngBuffer
+      })
+    );
+  }
 
   return {
     ticketGenerated: true,
-    ticket
+    ticket: {
+      id: ticket.id,
+      registrationId: ticket.registrationId,
+      qrToken: ticket.qrToken,
+      issuedAt: ticket.issuedAt,
+      qrCodeDataUrl: qr ? qr.dataUrl : null
+    },
+    email
   };
 }
 
@@ -493,21 +533,49 @@ if (!isFree) {
   });
 }
 
-    // If registrationFee === 0, proceed with ticket generation
-    const ticketResult = await generateTicketForRegistration(registration.id);
+    // If registrationFee === 0, issue the ticket now. The full ticket and QR go
+    // back to the fest website in this response whether or not the email is sent.
+    const participant = {
+      name: participantName.trim(),
+      email: participantEmail.trim().toLowerCase()
+    };
+    const ticketResult = await generateTicketForRegistration(registration.id, { participant, event });
 
     return res.status(201).json({
       success: true,
       paymentRequired: false,
-      message: 'Registration confirmed and ticket generated successfully.',
+      message: ticketResult.email.sent
+        ? 'Registration confirmed. Your ticket has also been emailed to you.'
+        : 'Registration confirmed. Save your ticket below; we could not email it to you.',
       data: {
         registrationId: registration.id,
         status: registration.status,
-        ticket: ticketResult.ticket
+        ticket: ticketResult.ticket,
+        event: {
+          id: event.id,
+          name: event.name,
+          festName: event.festName || null,
+          venue: event.venue || null,
+          date: event.date || null,
+          time: event.time || null
+        },
+        participant,
+        email: ticketResult.email
       }
     });
 
   } catch (error) {
+    // Expected outcomes raised by the service inside its locked transaction
+    // (e.g. the event filled up between the pre-check and the insert).
+    const mappedStatus = error && REGISTRATION_ERROR_STATUS[error.code];
+    if (mappedStatus) {
+      return res.status(mappedStatus).json({
+        success: false,
+        code: error.code,
+        message: error.message
+      });
+    }
+
     console.error('Error during participant registration:', error);
     return res.status(500).json({
       success: false,

@@ -35,7 +35,10 @@ function countHeldSeats(client, eventId, excludeRegistrationId) {
 async function getPublicEvent(eventId) {
   if (!UUID_RE.test(eventId)) return null;
 
-  const event = await prisma.event.findUnique({ where: { id: eventId } });
+  const event = await prisma.event.findUnique({
+    where: { id: eventId },
+    include: { fest: { select: { name: true } } },
+  });
   if (!event || event.archivedAt) return null;
 
   const currentRegistrationsCount = await countHeldSeats(prisma, eventId);
@@ -43,8 +46,11 @@ async function getPublicEvent(eventId) {
   return {
     id: event.id,
     name: event.name,
+    festName: event.fest ? event.fest.name : null,
     description: event.description,
     venue: event.venue,
+    date: event.date ? event.date.toISOString().slice(0, 10) : null, // @db.Date -> "YYYY-MM-DD"
+    time: event.time,
     registrationStartAt: event.registrationStartAt,
     registrationEndAt: event.registrationEndAt,
     capacity: event.capacity,
