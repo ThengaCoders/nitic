@@ -87,11 +87,13 @@
           submitting: false,
           error: null,
           validationErrors: {},
-          successData: null
+          successData: null,
+          paymentReceived: false   // <- new
         };
 
         this._boundKeyDown = this.handleKeyDown.bind(this);
         this.init();
+        this.paymentInProgress = false;
       }
 
       async init() {
@@ -242,6 +244,7 @@
 
         if (this.state.successData) {
           this.state.successData = null;
+          this.state.paymentReceived = false;
           this.state.error = null;
           this.state.validationErrors = {};
         }
@@ -628,6 +631,24 @@
             opacity: 0.65;
             cursor: not-allowed;
           }
+          .btn-primary {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            padding: 12px 18px;
+            background-color: #2563eb;
+            color: white;
+            font-size: 1rem;
+            font-weight: 600;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+          }
+
+          .btn-primary:hover {
+            background-color: #1d4ed8;
+          }
           .spinner {
             width: 20px;
             height: 20px;
@@ -859,10 +880,19 @@
           if (resetBtn) {
             resetBtn.addEventListener('click', () => {
               this.formValues = { name: '', email: '', fields: {} };
-              this.setState({ successData: null, error: null, validationErrors: {} });
+              this.setState({ successData: null, paymentReceived: false, error: null, validationErrors: {} });
+            });
+          }
+
+          const payBtn = this.shadow.querySelector('#btn-proceed-payment');
+
+          if (payBtn) {
+            payBtn.addEventListener('click', () => {
+              this.startPayment();
             });
           }
         }
+
       }
 
       renderFormView() {
@@ -1093,38 +1123,192 @@
         return `<div class="field-error">${this.escapeHtml(this.state.validationErrors[key])}</div>`;
       }
 
+      loadRazorpayScript() {
+        return new Promise((resolve, reject) => {
+          if (window.Razorpay) {
+            resolve(true);
+            return;
+          }
+
+          const script = document.createElement('script');
+
+          script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+
+          script.onload = () => resolve(true);
+
+          script.onerror = () => {
+            reject(new Error('Unable to load Razorpay Checkout.'));
+          };
+
+          document.body.appendChild(script);
+        });
+      }
+
+      async startPayment() {
+        if (this.paymentInProgress) return;
+        this.paymentInProgress = true;
+        try {
+          const data = this.state.successData?.data || {};
+          const order = data.order || {};
+          const registrationId = data.registrationId;
+
+          // Make sure we have the existing order
+          if (!order.orderId || !order.keyId || !registrationId) {
+            throw new Error('Payment details are missing. Please contact the organisers.');
+          }
+
+          await this.loadRazorpayScript();
+
+          const options = {
+            key: order.keyId,
+            amount: order.amount,
+            currency: order.currency || 'INR',
+            name: 'NITIC',
+            description: 'Event registration',
+            order_id: order.orderId,
+
+            prefill: {
+              name: order.participant?.name || '',
+              email: order.participant?.email || ''
+            },
+
+            handler: async (response) => {
+              await this.verifyPayment(response, registrationId);
+            },
+
+            modal: {
+              ondismiss: () => {
+                this.paymentInProgress = false;
+              }
+            }
+          };
+
+          const razorpay = new window.Razorpay(options);
+
+          razorpay.on('payment.failed', (response) => {
+            this.paymentInProgress = false;
+            this.setError(
+              response.error?.description || 'Payment failed. Please try again.'
+            );
+          });
+
+          razorpay.open();
+
+        } catch (error) {
+          this.paymentInProgress = false;
+          this.setError(error.message || 'Unable to start payment.');
+        }
+      }
+
+      async verifyPayment(paymentResponse, registrationId) {
+        // Handler fired = the user has paid. Hide the Pay button immediately.
+        this.setState({ paymentReceived: true, error: null });
+
+        try {
+          const paymentApiBase = this.apiBase.replace(/\/api\/public\/?$/, '/api/payments');
+
+          const response = await fetch(`${paymentApiBase}/verify`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              registrationId,
+              razorpay_order_id: paymentResponse.razorpay_order_id,
+              razorpay_payment_id: paymentResponse.razorpay_payment_id,
+              razorpay_signature: paymentResponse.razorpay_signature
+            })
+          });
+
+          const result = await response.json();
+
+          if (response.ok && result.success && result.data.status === 'CONFIRMED') {
+            this.paymentInProgress = false;
+            this.setState({
+              paymentReceived: false,
+              error: null,
+              successData: { success: true, paymentRequired: false, data: result.data }
+            });
+            return;
+          }
+        } catch (_) {
+          // fall through: payment is done, only the confirmation call failed
+        }
+
+        // Verify failed or is still pending: stay on the "payment received" card
+        this.paymentInProgress = false;
+      }
+      
       renderSuccessView() {
         const data = this.state.successData.data || {};
         const isPaymentRequired = Boolean(this.state.successData.paymentRequired);
 
+        if (isPaymentRequired && this.state.paymentReceived) {
+        return `
+          <div class="success-card">
+            <div class="payment-icon-badge">&#9203;</div>
+            <h3 class="success-title">Payment received</h3>
+            <p class="success-description">
+              We're confirming your registration. Your ticket will be emailed to you shortly.
+              Please don't pay again.
+            </p>
+          </div>
+        `;
+      }
+                
         if (isPaymentRequired) {
+          const order = data.order || {};
+          const errorBanner = this.state.error
+            ? `<div class="alert alert-error">${this.escapeHtml(this.state.error)}</div>`
+            : '';
+
           return `
             <div class="success-card">
               <div class="payment-icon-badge">&#128179;</div>
-              <h3 class="success-title">Payment Required</h3>
+
+              <h3 class="success-title">Registration Reserved!</h3>
+
               <p class="success-description">
-                Your registration is reserved! Please proceed with payment to confirm your booking and generate your entry ticket.
+                Your seat is reserved. Complete payment to confirm your registration.
               </p>
+
               <div class="ticket-box">
                 <div class="ticket-row">
                   <span class="ticket-label">Registration ID</span>
-                  <span class="ticket-value">${this.escapeHtml(data.registrationId || 'N/A')}</span>
+                  <span class="ticket-value">
+                    ${this.escapeHtml(data.registrationId || 'N/A')}
+                  </span>
                 </div>
+
+                <div class="ticket-row">
+                  <span class="ticket-label">Participant</span>
+                  <span class="ticket-value">
+                    ${this.escapeHtml(order.participant?.name || 'N/A')}
+                  </span>
+                </div>
+
                 <div class="ticket-row">
                   <span class="ticket-label">Status</span>
-                  <span class="ticket-value" style="color: #d97706;">${this.escapeHtml(data.status || 'PENDING')}</span>
+                  <span class="ticket-value" style="color: #d97706;">
+                    PENDING
+                  </span>
                 </div>
+
                 <div class="ticket-row">
                   <span class="ticket-label">Registration Fee</span>
                   <span class="ticket-value" style="color: #111827; font-size: 1.1rem;">
-                    $${Number(data.fee || 0).toFixed(2)}
+                    ₹${Number(data.fee || 0).toFixed(2)}
                   </span>
                 </div>
               </div>
+
+              ${errorBanner}
+
+              <button id="btn-proceed-payment" class="btn-primary">
+                Proceed to Pay ₹${Number(data.fee || 0).toFixed(2)}
+              </button>
+
               <p style="font-size: 0.85rem; color: #6b7280;">
-                An email with payment instructions has been sent to your registered email address.
+                Secure payment powered by Razorpay.
               </p>
-              <button id="btn-register-another" class="btn-secondary">Register Another Participant</button>
             </div>
           `;
         }

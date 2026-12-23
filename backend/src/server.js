@@ -1,9 +1,14 @@
+require("dotenv").config();
+
 const express = require("express");
 const cors = require("cors");
 const path = require("path");
-require("dotenv").config();
-
 const publicEventRoutes = require("./routes/publicEventRoutes");
+const paymentRoutes = require("./routes/paymentRoutes");   // NEW
+const paymentController = require("./controllers/paymentController");
+
+
+
 const organizerRoutes = require("./routes/organizer");
 const verifierRoutes = require("./routes/verifierRoutes");
 const { AppError } = require("./utils/httpErrors");
@@ -34,12 +39,22 @@ const frontendCorsOptions = {
     credentials: true
 };
 
+// Razorpay webhook needs the RAW body, so it must come BEFORE express.json()
+app.post(
+  "/api/payments/webhook",
+  express.raw({ type: "application/json" }),
+  paymentController.webhook
+);
+
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
 // Allow any origin for the embeddable widget and public registration API used by external fest websites
 app.use("/widget", cors(), express.static(path.join(__dirname, "widget")));
 app.use("/api/public", cors(), publicEventRoutes);
+
+// Payment API (Razorpay), open CORS like the public API
+app.use("/api/payments", cors(), paymentRoutes);
 
 // Restrict CORS on organizer and root endpoints to allowed frontend origins
 app.use(cors(frontendCorsOptions));

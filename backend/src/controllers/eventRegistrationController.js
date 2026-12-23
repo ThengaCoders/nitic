@@ -15,6 +15,7 @@ const {
 const { sendEmail } = require('../services/mailService');
 const { buildTicketEmail } = require('../emails/ticketEmail');
 const { buildTicketQr } = require('../utils/ticketQr');
+const paymentService = require('../services/paymentService');
 
 // =============================================================================
 // VALIDATION HELPERS
@@ -515,22 +516,22 @@ async function registerParticipant(req, res) {
 
     // 7. Check registrationFee
     // If registrationFee > 0, return paymentRequired: true and pending registration details. Do not generate ticket.
-    if (!isFree) {
-      return res.status(201).json({
-        success: true,
-        paymentRequired: true,
-        message: 'Registration submitted successfully. Payment is required to confirm your registration and issue a ticket.',
-        data: {
-          registrationId: registration.id,
-          status: registration.status,
-          fee: event.registrationFee,
-          participant: {
-            name: participantName.trim(),
-            email: participantEmail.trim().toLowerCase()
-          }
-        }
-      });
+    // Paid event: create Razorpay order
+if (!isFree) {
+  const order = await paymentService.createOrder(registration.id);
+
+  return res.status(201).json({
+    success: true,
+    paymentRequired: true,
+    message: 'Registration submitted. Complete payment to confirm your registration.',
+    data: {
+      registrationId: registration.id,
+      status: registration.status,
+      fee: event.registrationFee,
+      order
     }
+  });
+}
 
     // If registrationFee === 0, issue the ticket now. The full ticket and QR go
     // back to the fest website in this response whether or not the email is sent.
