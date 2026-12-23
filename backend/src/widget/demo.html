@@ -39,12 +39,20 @@
     <!-- 1. The target container for the widget -->
     <div id="event-registration"></div>
 
-    <!-- 2. The embed script tag with data attributes -->
-    <script 
-      src="/widget/widget.js" 
-      data-event-id="evt_techfest_2026" 
-      data-target="event-registration"
-      data-api-base="/api/public">
+    <!-- 2. The embed script tag with data attributes.
+         For testing, pick the event and mode from the address bar:
+         /widget/demo.html?event=<EVENT_ID>&mode=popup (mode defaults to popup) -->
+    <script>
+      (function () {
+        var params = new URLSearchParams(window.location.search);
+        var s = document.createElement('script');
+        s.src = '/widget/widget.js';
+        s.setAttribute('data-event-id', params.get('event') || 'evt_techfest_2026');
+        s.setAttribute('data-target', 'event-registration');
+        s.setAttribute('data-api-base', '/api/public');
+        s.setAttribute('data-mode', params.get('mode') === 'inline' ? 'inline' : 'popup');
+        document.currentScript.after(s);
+      })();
     </script>
   </div>
 </body>

@@ -57,25 +57,26 @@ enum PaymentStatus {
 // PLATFORM USERS
 
 model User {
-  id            String   @id @default(uuid()) @db.Uuid
-  name          String
-  email         String   @unique
-  passwordHash  String?
-  organization  String?
-  phoneNumber   String?
+  id           String  @id @default(uuid()) @db.Uuid
+  name         String
+  email        String  @unique
+  passwordHash String?
+  organization String?
+  phoneNumber  String?
 
-  authAccounts  AuthAccount[]
-  ownedFests    Fest[]       @relation("FestOwner")
-  editedFests   FestMember[]
-  createdEvents Event[]      @relation("EventCreator")
+  authAccounts   AuthAccount[]
+  ownedFests     Fest[]         @relation("FestOwner")
+  editedFests    FestMember[]
+  createdEvents  Event[]        @relation("EventCreator")
+  verifierPasses VerifierPass[]
 
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
 }
 
 model AuthAccount {
-  id                String   @id @default(uuid()) @db.Uuid
-  userId            String   @db.Uuid
+  id                String @id @default(uuid()) @db.Uuid
+  userId            String @db.Uuid
   provider          String
   providerAccountId String
 
@@ -98,10 +99,11 @@ model Fest {
   startDate     DateTime? @db.Timestamptz(3)
   endDate       DateTime? @db.Timestamptz(3)
 
-  owner       User         @relation("FestOwner", fields: [ownerId], references: [id])
-  bankDetails BankDetails? @relation(fields: [bankDetailsId], references: [id], onDelete: SetNull)
-  members     FestMember[]
-  events      Event[]
+  owner          User           @relation("FestOwner", fields: [ownerId], references: [id])
+  bankDetails    BankDetails?   @relation(fields: [bankDetailsId], references: [id], onDelete: SetNull)
+  members        FestMember[]
+  events         Event[]
+  verifierPasses VerifierPass[]
 
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
@@ -169,6 +171,7 @@ model Event {
 
   registrationFields RegistrationField[]
   registrations      Registration[]
+  verifierPasses     VerifierPass[]
 
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
@@ -181,14 +184,14 @@ model Event {
 // CUSTOM REGISTRATION FORM FIELDS
 
 model RegistrationField {
-  id           String               @id @default(uuid()) @db.Uuid
-  eventId      String               @db.Uuid
+  id           String                @id @default(uuid()) @db.Uuid
+  eventId      String                @db.Uuid
   name         String
   key          String
   type         RegistrationFieldType
-  isRequired   Boolean              @default(false)
+  isRequired   Boolean               @default(false)
   options      Json?
-  displayOrder Int                  @default(0)
+  displayOrder Int                   @default(0)
 
   event  Event                    @relation(fields: [eventId], references: [id], onDelete: Cascade)
   values RegistrationFieldValue[]
@@ -231,10 +234,10 @@ model Registration {
   ticket      Ticket?
   payments    Payment[]
 
-  registeredAt DateTime @default(now()) @db.Timestamptz(3)
+  registeredAt   DateTime  @default(now()) @db.Timestamptz(3)
   expiresAt      DateTime? @db.Timestamptz(3)
   extensionCount Int       @default(0)
-  updatedAt    DateTime @updatedAt @db.Timestamptz(3)
+  updatedAt      DateTime  @updatedAt @db.Timestamptz(3)
 
   @@unique([participantId, eventId])
   @@index([eventId, status, expiresAt])
@@ -259,14 +262,46 @@ model RegistrationFieldValue {
 // TICKETS
 
 model Ticket {
-  id             String   @id @default(uuid()) @db.Uuid
-  registrationId String   @unique @db.Uuid
-  qrToken        String   @unique
+  id             String @id @default(uuid()) @db.Uuid
+  registrationId String @unique @db.Uuid
+  qrToken        String @unique
 
-  registration Registration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+  checkedInById String? @db.Uuid
+
+  registration Registration  @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+  checkedInBy  VerifierPass? @relation(fields: [checkedInById], references: [id], onDelete: SetNull)
 
   issuedAt    DateTime  @default(now()) @db.Timestamptz(3)
   checkedInAt DateTime? @db.Timestamptz(3)
+
+  @@index([checkedInById])
+}
+
+// GATE VERIFIERS
+// A verifier pass lets a volunteer check in tickets without a NITIC account.
+// Scoped to exactly one fest (all its events) OR one standalone event.
+
+model VerifierPass {
+  id          String    @id @default(uuid()) @db.Uuid
+  festId      String?   @db.Uuid
+  eventId     String?   @db.Uuid
+  createdById String    @db.Uuid
+  label       String
+  codeHash    String    @unique
+  expiresAt   DateTime? @db.Timestamptz(3)
+  revokedAt   DateTime? @db.Timestamptz(3)
+  lastUsedAt  DateTime? @db.Timestamptz(3)
+
+  fest      Fest?    @relation(fields: [festId], references: [id], onDelete: Cascade)
+  event     Event?   @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  createdBy User     @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  checkIns  Ticket[]
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  @@index([festId])
+  @@index([eventId])
 }
 
 // PAYMENTS
