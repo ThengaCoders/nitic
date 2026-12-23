@@ -10,14 +10,19 @@ import {
   Building2,
   User,
   Phone,
-  AlertCircle
+  AlertCircle,
+  KeyRound
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { authService } from '../services/authService';
 
 export default function AuthModal({ isOpen, onClose, initialMode = 'login' }) {
   const navigate = useNavigate();
   const { login, register } = useAuth();
   const [mode, setMode] = useState(initialMode);
+  const [otpStep, setOtpStep] = useState(false);
+  const [otp, setOtp] = useState('');
+  const [resendIn, setResendIn] = useState(0);
   const [submitted, setSubmitted] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
@@ -36,6 +41,8 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }) {
     setPrevIsOpen(isOpen);
     if (isOpen) {
       setMode(initialMode);
+      setOtpStep(false);
+      setOtp('');
       setSubmitted(false);
       setErrorMessage('');
     }
@@ -51,10 +58,49 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }) {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
+  React.useEffect(() => {
+    if (resendIn <= 0) return undefined;
+    const timer = setTimeout(() => setResendIn(resendIn - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [resendIn]);
+
   if (!isOpen) return null;
 
   const handleModeSwitch = (nextMode) => {
     setMode(nextMode);
+    setOtpStep(false);
+    setOtp('');
+    setErrorMessage('');
+  };
+
+  const requestOtp = async () => {
+    try {
+      const { resendInSeconds } = await authService.sendSignupOtp(formData);
+      setResendIn(resendInSeconds);
+    } catch (err) {
+      // A code sent moments ago is still usable, so let the user enter it
+      if (err?.code !== 'OTP_COOLDOWN') throw err;
+      setResendIn(err.details?.retryAfterSeconds || 60);
+    }
+    setOtp('');
+    setOtpStep(true);
+  };
+
+  const handleResend = async () => {
+    setErrorMessage('');
+    setIsSubmitting(true);
+    try {
+      await requestOtp();
+    } catch (err) {
+      setErrorMessage(err?.message || 'Could not send a new code. Please try again.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleEditDetails = () => {
+    setOtpStep(false);
+    setOtp('');
     setErrorMessage('');
   };
 
@@ -69,14 +115,11 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }) {
           email: formData.email,
           password: formData.password
         });
+      } else if (!otpStep) {
+        await requestOtp();
+        return;
       } else {
-        await register({
-          name: formData.name,
-          email: formData.email,
-          password: formData.password,
-          organization: formData.organization,
-          phoneNumber: formData.phoneNumber
-        });
+        await register({ ...formData, otp });
       }
       setSubmitted(true);
     } catch (err) {
@@ -172,12 +215,18 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }) {
 
             <div className="mb-5">
               <h3 className="text-xl font-bold text-[#111827]">
-                {mode === 'login' ? 'Access your NITIC Workspace' : 'Set up your fest on NITIC'}
+                {mode === 'login'
+                  ? 'Access your NITIC Workspace'
+                  : otpStep
+                    ? 'Verify your email'
+                    : 'Set up your fest on NITIC'}
               </h3>
               <p className="text-xs text-[#64748B] mt-1">
                 {mode === 'login'
                   ? 'Sign in with your organizer or editor credentials.'
-                  : 'Create an organizer account and start managing events immediately.'}
+                  : otpStep
+                    ? `Enter the 6-digit code sent to ${formData.email}. Check your spam folder if you don't see it.`
+                    : 'Create an organizer account and start managing events immediately.'}
               </p>
             </div>
 
@@ -189,7 +238,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }) {
             )}
 
             <form onSubmit={handleSubmit} className="space-y-4">
-              {mode === 'register' && (
+              {mode === 'register' && !otpStep && (
                 <>
                   <div>
                     <label className="block text-xs font-semibold text-[#111827] mb-1">
@@ -244,40 +293,88 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }) {
                 </>
               )}
 
-              <div>
-                <label className="block text-xs font-semibold text-[#111827] mb-1">
-                  Organizer Email
-                </label>
-                <div className="relative">
-                  <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
-                  <input
-                    type="email"
-                    required
-                    placeholder="convenor@collegefest.org"
-                    value={formData.email}
-                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                    className="w-full pl-9 pr-3 py-2.5 bg-[#F8FAFC] border border-[#E5EAF1] rounded-xl text-sm focus:outline-none focus:border-[#2563EB] focus:bg-white"
-                  />
+              {otpStep ? (
+                <div>
+                  <label
+                    htmlFor="signup-otp"
+                    className="block text-xs font-semibold text-[#111827] mb-1"
+                  >
+                    Verification Code
+                  </label>
+                  <div className="relative">
+                    <KeyRound className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+                    <input
+                      id="signup-otp"
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      autoFocus
+                      required
+                      pattern="[0-9]{6}"
+                      title="6-digit code"
+                      placeholder="123456"
+                      value={otp}
+                      onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                      className="w-full pl-9 pr-3 py-2.5 bg-[#F8FAFC] border border-[#E5EAF1] rounded-xl text-sm tracking-[0.3em] focus:outline-none focus:border-[#2563EB] focus:bg-white"
+                    />
+                  </div>
+                  <div className="mt-2 flex items-center justify-between text-xs font-semibold">
+                    <button
+                      type="button"
+                      onClick={handleEditDetails}
+                      disabled={isSubmitting}
+                      className="text-[#64748B] hover:text-[#111827] cursor-pointer"
+                    >
+                      Edit details
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleResend}
+                      disabled={isSubmitting || resendIn > 0}
+                      className="text-[#2563EB] disabled:text-[#64748B] cursor-pointer disabled:cursor-default"
+                    >
+                      {resendIn > 0 ? `Resend code in ${resendIn}s` : 'Resend code'}
+                    </button>
+                  </div>
                 </div>
-              </div>
+              ) : (
+                <>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#111827] mb-1">
+                      Organizer Email
+                    </label>
+                    <div className="relative">
+                      <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+                      <input
+                        type="email"
+                        required
+                        placeholder="convenor@collegefest.org"
+                        value={formData.email}
+                        onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                        className="w-full pl-9 pr-3 py-2.5 bg-[#F8FAFC] border border-[#E5EAF1] rounded-xl text-sm focus:outline-none focus:border-[#2563EB] focus:bg-white"
+                      />
+                    </div>
+                  </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-[#111827] mb-1">
-                  {mode === 'login' ? 'Password' : 'Create Password'}
-                </label>
-                <div className="relative">
-                  <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
-                  <input
-                    type="password"
-                    required
-                    minLength={6}
-                    placeholder="••••••••••••"
-                    value={formData.password}
-                    onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                    className="w-full pl-9 pr-3 py-2.5 bg-[#F8FAFC] border border-[#E5EAF1] rounded-xl text-sm focus:outline-none focus:border-[#2563EB] focus:bg-white"
-                  />
-                </div>
-              </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#111827] mb-1">
+                      {mode === 'login' ? 'Password' : 'Create Password'}
+                    </label>
+                    <div className="relative">
+                      <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+                      <input
+                        type="password"
+                        required
+                        minLength={6}
+                        placeholder="••••••••••••"
+                        value={formData.password}
+                        onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                        className="w-full pl-9 pr-3 py-2.5 bg-[#F8FAFC] border border-[#E5EAF1] rounded-xl text-sm focus:outline-none focus:border-[#2563EB] focus:bg-white"
+                      />
+                    </div>
+                  </div>
+                </>
+              )}
 
               <button
                 type="submit"
@@ -288,10 +385,14 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }) {
                   {isSubmitting
                     ? mode === 'login'
                       ? 'Signing in...'
-                      : 'Creating workspace...'
+                      : otpStep
+                        ? 'Verifying...'
+                        : 'Sending code...'
                     : mode === 'login'
                       ? 'Sign into NITIC'
-                      : 'Create Fest Workspace'}
+                      : otpStep
+                        ? 'Verify & Create Workspace'
+                        : 'Send Verification Code'}
                 </span>
                 <ArrowRight className="w-4 h-4" />
               </button>

@@ -50,6 +50,17 @@ function verifyPassword(password, storedHash) {
 }
 
 /**
+ * Hashes a short-lived OTP, bound to its email address. Keyed with the server secret because
+ * a plain hash of a 6-digit code could be reversed by trying every code.
+ */
+function hashOtp(email, code) {
+  return crypto
+    .createHmac('sha256', getJwtSecret())
+    .update(`otp:${email}:${code}`)
+    .digest('hex');
+}
+
+/**
  * Signs an HS256 JWT token with standard iat and exp claims.
  */
 function signJwt(payload, expiresInSeconds = TOKEN_TTL_SECONDS) {
@@ -106,6 +117,7 @@ function verifyJwt(token) {
 module.exports = {
   hashPassword,
   verifyPassword,
+  hashOtp,
   signJwt,
   verifyJwt
 };

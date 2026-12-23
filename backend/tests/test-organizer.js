@@ -14,6 +14,7 @@ process.env.NODE_ENV = 'test';
 const prismaPath = require.resolve('../src/db/prisma');
 const mockStore = {
   users: [],
+  emailOtps: [],
   fests: [],
   festMembers: [],
   events: [],
@@ -24,6 +25,7 @@ const mockStore = {
 };
 
 function resetStore() {
+  mockStore.emailOtps = [];
   mockStore.users = [
     {
       id: '11111111-1111-4111-8111-111111111111',
@@ -146,7 +148,41 @@ function resetStore() {
 
 resetStore();
 
+function matchesOtpWhere(row, where) {
+  return Object.entries(where).every(([key, cond]) => {
+    const value = row[key];
+    if (cond instanceof Date) return value.getTime() === cond.getTime();
+    if (cond === null || typeof cond !== 'object') return value === cond;
+    if ('not' in cond) return value !== cond.not;
+    if ('lt' in cond) return value < cond.lt;
+    if ('gt' in cond) return value > cond.gt;
+    throw new Error(`Unsupported condition on ${key}`);
+  });
+}
+
 const mockPrisma = {
+  emailOtp: {
+    findUnique: async ({ where }) => {
+      const row = mockStore.emailOtps.find((o) => o.email === where.email);
+      return row ? { ...row } : null;
+    },
+    create: async ({ data }) => {
+      if (mockStore.emailOtps.some((o) => o.email === data.email)) {
+        throw Object.assign(new Error('Unique constraint failed'), { code: 'P2002' });
+      }
+      mockStore.emailOtps.push({ ...data });
+      return data;
+    },
+    updateMany: async ({ where, data }) => {
+      const rows = mockStore.emailOtps.filter((o) => matchesOtpWhere(o, where));
+      for (const row of rows) {
+        for (const [key, value] of Object.entries(data)) {
+          row[key] = value?.increment ? row[key] + value.increment : value;
+        }
+      }
+      return { count: rows.length };
+    }
+  },
   user: {
     findUnique: async ({ where }) => {
       if (where.id) return mockStore.users.find((u) => u.id === where.id) || null;
@@ -172,7 +208,10 @@ const mockPrisma = {
     },
     update: async ({ where, data }) => {
       const idx = mockStore.users.findIndex((u) => u.id === where.id);
-      mockStore.users[idx] = { ...mockStore.users[idx], ...data, updatedAt: new Date() };
+      const changes = Object.fromEntries(
+        Object.entries(data).filter(([, value]) => value !== undefined)
+      );
+      mockStore.users[idx] = { ...mockStore.users[idx], ...changes, updatedAt: new Date() };
       return mockStore.users[idx];
     }
   },
@@ -297,6 +336,23 @@ require.cache[prismaPath] = {
   exports: mockPrisma
 };
 
+// Capture outgoing emails instead of sending them
+const emailPath = require.resolve('../src/services/mailService');
+const sentEmails = [];
+let emailFailure = null;
+require.cache[emailPath] = {
+  id: emailPath,
+  filename: emailPath,
+  loaded: true,
+  exports: {
+    sendEmail: async ({ to, html }) => {
+      if (emailFailure) return { sent: false, reason: emailFailure };
+      sentEmails.push({ to, code: html.match(/\d{6}/)[0] });
+      return { sent: true };
+    }
+  }
+};
+
 const app = require('../src/server');
 const { hashPassword, verifyPassword, signJwt, verifyJwt } = require('../src/utils/authCrypto');
 
@@ -328,6 +384,151 @@ test('authCrypto: hashes password with scrypt and signs/verifies JWT', () => {
   assert.equal(verifyJwt(expired), null);
 });
 
+test('Signup email OTP verification', async (t) => {
+  const server = http.createServer(app);
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+
+  const signup = {
+    name: 'New Organizer',
+    email: 'NewOrg@nitc.ac.in',
+    password: 'password123',
+    organization: 'NIT Calicut',
+    phoneNumber: '+91 99999 88888'
+  };
+  const email = 'neworg@nitc.ac.in';
+  const requestOtp = (body = signup) =>
+    callApi(server, 'POST', '/api/organizer/auth/register/otp', { body });
+  const register = (otp, overrides = {}) =>
+    callApi(server, 'POST', '/api/organizer/auth/register', {
+      body: { ...signup, ...overrides, otp }
+    });
+  const otpRow = () => mockStore.emailOtps.find((o) => o.email === email);
+  const endCooldown = () => {
+    otpRow().lastSentAt = new Date(Date.now() - 61 * 1000);
+  };
+  const wrongCode = (code) => (code === '000000' ? '111111' : '000000');
+  const reset = () => {
+    resetStore();
+    sentEmails.length = 0;
+    emailFailure = null;
+  };
+
+  await t.test('creates a verified account with the right code, which works only once', async () => {
+    reset();
+    const otpRes = await requestOtp();
+    assert.equal(otpRes.status, 200);
+    assert.deepEqual(otpRes.json.data, { email, resendInSeconds: 60 });
+    assert.equal(sentEmails[0].to, email);
+    const { code } = sentEmails[0];
+    assert.notEqual(otpRow().codeHash, code);
+
+    const res = await register(code);
+    assert.equal(res.status, 201);
+    assert.ok(res.json.data.token);
+    const user = mockStore.users.find((u) => u.email === email);
+    assert.ok(user.emailVerifiedAt instanceof Date);
+    assert.equal(user.otp, undefined);
+
+    mockStore.users = mockStore.users.filter((u) => u.email !== email);
+    const reuse = await register(code);
+    assert.equal(reuse.json.error.code, 'OTP_EXPIRED');
+  });
+
+  await t.test('rejects missing, wrong, expired and other-email codes', async () => {
+    reset();
+    await requestOtp();
+    const { code } = sentEmails[0];
+
+    assert.equal((await register(undefined)).json.error.code, 'OTP_REQUIRED');
+    assert.equal((await register(wrongCode(code))).json.error.code, 'OTP_INVALID');
+    assert.equal(
+      (await register(code, { email: 'other@nitc.ac.in' })).json.error.code,
+      'OTP_EXPIRED'
+    );
+    otpRow().expiresAt = new Date(Date.now() - 1);
+    assert.equal((await register(code)).json.error.code, 'OTP_EXPIRED');
+    assert.equal(mockStore.users.length, 3);
+  });
+
+  await t.test('locks the code after 5 wrong attempts', async () => {
+    reset();
+    await requestOtp();
+    const { code } = sentEmails[0];
+    for (let i = 0; i < 5; i += 1) {
+      assert.equal((await register(wrongCode(code))).json.error.code, 'OTP_INVALID');
+    }
+    assert.equal((await register(code)).json.error.code, 'OTP_EXPIRED');
+  });
+
+  await t.test('enforces the resend cooldown and hourly limit', async () => {
+    reset();
+    const parallel = await Promise.all([requestOtp(), requestOtp()]);
+    assert.deepEqual(parallel.map((r) => r.status).sort(), [200, 429]);
+    assert.equal(sentEmails.length, 1);
+
+    const tooSoon = await requestOtp();
+    assert.equal(tooSoon.json.error.code, 'OTP_COOLDOWN');
+    assert.ok(tooSoon.json.error.details.retryAfterSeconds > 0);
+
+    for (let i = 0; i < 4; i += 1) {
+      endCooldown();
+      assert.equal((await requestOtp()).status, 200);
+    }
+    endCooldown();
+    assert.equal((await requestOtp()).json.error.code, 'OTP_LIMIT_REACHED');
+    assert.equal(sentEmails.length, 5);
+
+    otpRow().windowStartedAt = new Date(Date.now() - 61 * 60 * 1000);
+    assert.equal((await requestOtp()).status, 200);
+  });
+
+  await t.test('sends no email for invalid details or a taken email', async () => {
+    reset();
+    assert.equal((await requestOtp({ ...signup, email: 'not-an-email' })).status, 400);
+    assert.equal((await requestOtp({ ...signup, email: 'owner@nitc.ac.in' })).status, 409);
+    assert.equal(sentEmails.length, 0);
+  });
+
+  await t.test('allows an immediate retry when the email could not be sent', async () => {
+    reset();
+    emailFailure = 'EMAIL_PROVIDER_ERROR';
+    assert.equal((await requestOtp()).status, 502);
+    emailFailure = null;
+    assert.equal((await requestOtp()).status, 200);
+  });
+
+  await t.test('without an email provider, signup is refused only in production', async () => {
+    reset();
+    emailFailure = 'EMAIL_NOT_CONFIGURED';
+    assert.equal((await requestOtp()).status, 200);
+
+    endCooldown();
+    process.env.NODE_ENV = 'production';
+    try {
+      assert.equal((await requestOtp()).json.error.code, 'EMAIL_UNAVAILABLE');
+    } finally {
+      process.env.NODE_ENV = 'test';
+    }
+  });
+
+  await t.test('changing the email in the profile clears its verified status', async () => {
+    reset();
+    const user = mockStore.users[0];
+    user.emailVerifiedAt = new Date();
+    const patch = (newEmail) =>
+      callApi(server, 'PATCH', '/api/organizer/account/profile', {
+        token: signJwt({ sub: user.id }),
+        body: { name: user.name, email: newEmail }
+      });
+
+    await patch(user.email);
+    assert.ok(mockStore.users[0].emailVerifiedAt instanceof Date);
+    await patch('changed@nitc.ac.in');
+    assert.equal(mockStore.users[0].emailVerifiedAt, null);
+  });
+});
+
 test('Organizer API route enforcement and event/bank invariants', async (t) => {
   resetStore();
   const server = http.createServer(app);
@@ -342,15 +543,17 @@ test('Organizer API route enforcement and event/bank invariants', async (t) => {
   const festEventId = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
   const standaloneEventId = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
 
-  await t.test('Register without OTP and login returns JWT token and sanitized user', async () => {
+  await t.test('Register with OTP and login returns JWT token and sanitized user', async () => {
+    const signup = {
+      name: 'New Organizer',
+      email: 'neworg@nitc.ac.in',
+      password: 'password123',
+      organization: 'NIT Calicut',
+      phoneNumber: '+91 99999 88888'
+    };
+    await callApi(server, 'POST', '/api/organizer/auth/register/otp', { body: signup });
     const regRes = await callApi(server, 'POST', '/api/organizer/auth/register', {
-      body: {
-        name: 'New Organizer',
-        email: 'neworg@nitc.ac.in',
-        password: 'password123',
-        organization: 'NIT Calicut',
-        phoneNumber: '+91 99999 88888'
-      }
+      body: { ...signup, otp: sentEmails.at(-1).code }
     });
     assert.equal(regRes.status, 201);
     assert.equal(regRes.json.success, true);
