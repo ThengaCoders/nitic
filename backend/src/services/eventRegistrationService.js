@@ -230,5 +230,6 @@ module.exports = {
   getRegistrationFields,
   createRegistration,
   ticketService,
-  countHeldSeats
+  countHeldSeats,
+  GRACE_MS,
 };
