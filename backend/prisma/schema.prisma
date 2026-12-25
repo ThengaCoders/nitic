@@ -64,6 +64,8 @@ model User {
   organization String?
   phoneNumber  String?
 
+  emailVerifiedAt DateTime? @db.Timestamptz(3)
+
   authAccounts   AuthAccount[]
   ownedFests     Fest[]         @relation("FestOwner")
   editedFests    FestMember[]
@@ -86,6 +88,20 @@ model AuthAccount {
 
   @@unique([provider, providerAccountId])
   @@index([userId])
+}
+
+// SIGNUP EMAIL OTPS (one row per email, overwritten on each resend)
+
+model EmailOtp {
+  email     String   @id
+  codeHash  String?
+  attempts  Int      @default(0)
+  expiresAt DateTime @db.Timestamptz(3)
+
+  // Send throttling
+  lastSentAt      DateTime @db.Timestamptz(3)
+  windowStartedAt DateTime @db.Timestamptz(3)
+  sendCount       Int      @default(1)
 }
 
 // FESTS

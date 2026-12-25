@@ -29,11 +29,16 @@ async function updateProfile(userId, { name, email, organization, phoneNumber })
     throw new AppError(409, 'EMAIL_EXISTS', 'Another account is already using this email address.');
   }
 
+  // A changed email has not been verified by OTP
+  const current = await prisma.user.findUnique({ where: { id: userId } });
+  const emailChanged = current?.email !== cleanEmail;
+
   const updated = await prisma.user.update({
     where: { id: userId },
     data: {
       name: cleanName,
       email: cleanEmail,
+      emailVerifiedAt: emailChanged ? null : undefined,
       organization: organization !== undefined ? (String(organization).trim() || null) : undefined,
       phoneNumber: phoneNumber !== undefined ? (String(phoneNumber).trim() || null) : undefined
     }

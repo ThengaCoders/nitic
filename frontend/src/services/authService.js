@@ -1,6 +1,9 @@
 import { apiClient } from './apiClient';
 
 export const authService = {
+  sendSignupOtp: (payload) =>
+    apiClient.post('/organizer/auth/register/otp', payload, { auth: false }),
+
   register: (payload) =>
     apiClient.post('/organizer/auth/register', payload, { auth: false }),
 
