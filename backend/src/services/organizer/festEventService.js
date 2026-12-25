@@ -25,7 +25,7 @@ async function findFestEventOrThrow(festId, eventId) {
     }
   });
 
-  if (!event || event.festId !== festId) {
+  if (!event || event.festId !== festId || event.archivedAt) {
     throw new AppError(404, 'EVENT_NOT_FOUND', 'Fest event not found.');
   }
 
@@ -51,7 +51,7 @@ function assertNoBankDetailsOnFestEvent(body) {
 
 async function listFestEvents(festId) {
   const events = await prisma.event.findMany({
-    where: { festId },
+    where: { festId, archivedAt: null },
     include: {
       registrationFields: {
         orderBy: { displayOrder: 'asc' }

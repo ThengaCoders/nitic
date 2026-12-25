@@ -1,3 +1,5 @@
+const { countHeldSeats } = require('../eventRegistrationService');
+
 const {
   EventCategory,
   EventStatus,
@@ -370,31 +372,106 @@ function formatRegistrationAsAttendee(registration) {
 }
 
 /**
- * Deletes an event and all dependent records inside a Prisma transaction.
+ * Removes an event from the organizer's view.
+ *  - No payments -> deleted for good.
+ *  - Successful/refunded payments exist -> archived; tickets, form answers and
+ *    form fields are purged; the event, registrations, participants and
+ *    payments stay, so refunds, disputes and accounting still work.
+ * Returns { archived: boolean }.
  */
 async function deleteEventCascade(tx, event) {
-  await tx.registrationFieldValue.deleteMany({
-    where: { registration: { eventId: event.id } }
+  // Same lock registration takes, so nobody can register while we decide.
+  await tx.$queryRaw`SELECT id FROM "Event" WHERE id = ${event.id}::uuid FOR UPDATE`;
+
+  const current = await tx.event.findUnique({
+    where: { id: event.id },
+    select: { status: true, date: true }
   });
-  await tx.payment.deleteMany({
-    where: { registration: { eventId: event.id } }
+
+  // A payment that may still succeed: wait for it to resolve.
+  const inFlight = await tx.payment.count({
+    where: {
+      status: { in: [PaymentStatus.CREATED, PaymentStatus.PENDING] },
+      registration: { eventId: event.id }
+    }
   });
-  await tx.ticket.deleteMany({
-    where: { registration: { eventId: event.id } }
+  if (inFlight > 0) {
+    throw new AppError(409, 'PAYMENT_IN_PROGRESS',
+      'A payment for this event is still in progress. Try again shortly.');
+  }
+
+  const settled = await tx.payment.count({
+    where: {
+      status: { in: [PaymentStatus.SUCCESS, PaymentStatus.REFUNDED] },
+      registration: { eventId: event.id }
+    }
   });
-  await tx.registration.deleteMany({
-    where: { eventId: event.id }
+  const confirmed = await tx.registration.count({
+    where: { eventId: event.id, status: RegistrationStatus.CONFIRMED }
   });
-  await tx.registrationField.deleteMany({
-    where: { eventId: event.id }
-  });
-  await tx.event.delete({
-    where: { id: event.id }
-  });
-  if (event.bankDetailsId) {
-    await tx.bankDetails.delete({
-      where: { id: event.bankDetailsId }
+
+  // "Over" = marked completed AND its date has passed (UTC, errs on the safe side).
+  const startOfToday = new Date();
+  startOfToday.setUTCHours(0, 0, 0, 0);
+  const isOver =
+    current.status === EventStatus.COMPLETED &&
+    Boolean(current.date) &&
+    current.date < startOfToday;
+
+  if (confirmed > 0 && !isOver) {
+    throw new AppError(409, 'EVENT_HAS_REGISTRATIONS',
+      'This event has confirmed attendees. Mark it completed after it takes place, or close it instead.');
+  }
+
+  if (settled > 0) {
+
+    // ARCHIVE: purge what isn't needed to interpret a payment.
+    await tx.ticket.deleteMany({ where: { registration: { eventId: event.id } } });
+    await tx.registrationFieldValue.deleteMany({ where: { registration: { eventId: event.id } } });
+    await tx.registrationField.deleteMany({ where: { eventId: event.id } });
+
+    // Release unpaid holds so nobody can start paying for a hidden event.
+    await tx.registration.updateMany({
+      where: { eventId: event.id, status: RegistrationStatus.PENDING },
+      data: { status: RegistrationStatus.EXPIRED }
     });
+    await tx.event.update({
+      where: { id: event.id },
+      data: {
+        archivedAt: new Date(),
+
+        // Archived events shouldn't be open for reg
+        status: current.status === EventStatus.COMPLETED ? EventStatus.COMPLETED : EventStatus.CLOSED
+      }
+    });
+    return { archived: true };
+  }
+
+  // DELETED
+  await tx.registrationFieldValue.deleteMany({ where: { registration: { eventId: event.id } } });
+  await tx.payment.deleteMany({ where: { registration: { eventId: event.id } } });
+  await tx.ticket.deleteMany({ where: { registration: { eventId: event.id } } });
+  await tx.registration.deleteMany({ where: { eventId: event.id } });
+  await tx.registrationField.deleteMany({ where: { eventId: event.id } });
+  await tx.event.delete({ where: { id: event.id } });
+  if (event.bankDetailsId) {
+    await tx.bankDetails.delete({ where: { id: event.bankDetailsId } });
+  }
+  return { archived: false };
+}
+
+// Call inside a transaction, before changing an event's capacity.
+async function assertCapacityAllowed(tx, eventId, newCapacity) {
+  if (newCapacity === undefined || newCapacity === null) return; // unchanged or unlimited
+  // The same lock createRegistration takes, so no registration slips in between.
+  await tx.$queryRaw`SELECT id FROM "Event" WHERE id = ${eventId}::uuid FOR UPDATE`;
+  const held = await countHeldSeats(tx, eventId);
+  if (held > newCapacity) {
+    throw new AppError(
+      409,
+      'CAPACITY_BELOW_REGISTRATIONS',
+      `${held} seats are already taken or held, so capacity can't be lowered to ${newCapacity}.`
+    );
   }
 }
 
@@ -407,5 +484,6 @@ module.exports = {
   formatEvent,
   formatPaymentAsOrder,
   formatRegistrationAsAttendee,
-  deleteEventCascade
+  deleteEventCascade,
+  assertCapacityAllowed
 };

@@ -267,6 +267,7 @@ const mockPrisma = {
       return mockStore.events.filter((e) => {
         if (where.festId !== undefined && e.festId !== where.festId) return false;
         if (where.createdById !== undefined && e.createdById !== where.createdById) return false;
+        if (where.archivedAt === null && e.archivedAt) return false;
         return true;
       });
     },
@@ -311,6 +312,8 @@ const mockPrisma = {
   registration: {
     groupBy: async () => [],
     findMany: async () => [],
+    count: async () => 0,
+    updateMany: async () => ({ count: 0 }),
     deleteMany: async () => ({ count: 0 })
   },
   registrationField: {
@@ -324,8 +327,10 @@ const mockPrisma = {
   },
   payment: {
     findMany: async () => [],
+    count: async () => 0,
     deleteMany: async () => ({ count: 0 })
   },
+  $queryRaw: async () => [],
   $transaction: async (fn) => fn(mockPrisma)
 };
 

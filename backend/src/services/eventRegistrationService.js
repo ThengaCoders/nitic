@@ -39,7 +39,7 @@ async function getPublicEvent(eventId) {
     where: { id: eventId },
     include: { fest: { select: { name: true } } },
   });
-  if (!event) return null;
+  if (!event || event.archivedAt) return null;
 
   const currentRegistrationsCount = await countHeldSeats(prisma, eventId);
 
@@ -230,5 +230,6 @@ module.exports = {
   getRegistrationFields,
   createRegistration,
   ticketService,
-  countHeldSeats
+  countHeldSeats,
+  GRACE_MS,
 };

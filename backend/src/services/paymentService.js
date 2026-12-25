@@ -88,6 +88,10 @@ async function createOrder(registrationId) {
     throw new PaymentError('This event does not require payment.', 422);
   }
 
+  if (registration.event.archivedAt) {
+    throw new PaymentError('This event is no longer available.', 410);
+  }
+
   // Hold check: use expiresAt, fall back to registeredAt + holdMinutes if it was never set
   const now = Date.now();
   const currentExpiry = holdExpiry(registration).getTime();
@@ -174,6 +178,9 @@ async function confirmPayment(payment, providerPaymentId) {
       include: { event: true },
     });
     if (!reg) return { firstTime: true, needsRefund: true };
+    const lock = await tx.$queryRaw`
+      SELECT "archivedAt" FROM "Event" WHERE id = ${reg.eventId}::uuid FOR UPDATE`;
+    if (lock[0] && lock[0].archivedAt) return { firstTime: true, needsRefund: true };
     if (reg.status === RegistrationStatus.CONFIRMED) {
       return { firstTime: true, needsRefund: true };
     }

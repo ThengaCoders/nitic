@@ -4,8 +4,9 @@ const express = require("express");
 const cors = require("cors");
 const path = require("path");
 const publicEventRoutes = require("./routes/publicEventRoutes");
-const paymentRoutes = require("./routes/paymentRoutes");   // NEW
+const paymentRoutes = require("./routes/paymentRoutes");   
 const paymentController = require("./controllers/paymentController");
+const { startExpiryJob } = require('./jobs/paymentReconciliation');
 
 
 
@@ -110,6 +111,7 @@ if (process.env.NODE_ENV !== "test") {
     app.listen(PORT, () => {
         console.log(`Server running on http://localhost:${PORT}`);
         console.log(`Widget script available at http://localhost:${PORT}/widget/widget.js`);
+        if (process.env.RUN_EXPIRY_JOB === 'true') startExpiryJob();
     });
 }
 

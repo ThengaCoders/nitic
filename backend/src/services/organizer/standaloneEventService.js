@@ -15,7 +15,8 @@ async function listStandaloneEvents(userId) {
   const events = await prisma.event.findMany({
     where: {
       festId: null,
-      createdById: userId
+      createdById: userId,
+      archivedAt: null
     },
     include: {
       bankDetails: true,
@@ -108,11 +109,11 @@ async function updateStandaloneEvent(event, body) {
 }
 
 async function deleteStandaloneEvent(event) {
-  await prisma.$transaction(async (tx) => {
-    await deleteEventCascade(tx, event);
-  });
-
-  return { deleted: true };
+  const { archived } = await prisma.$transaction(
+    async (tx) => deleteEventCascade(tx, event),
+    { maxWait: 10000, timeout: 15000 }
+  );
+  return { deleted: true, archived };
 }
 
 async function getStandaloneEventOrders(eventId) {
